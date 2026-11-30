@@ -6369,10 +6369,87 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Pour les réglages hors « saveAppData » (couleur de l'objectif, liens favoris, voix, langue de
     // traduction) : marque la modification comme récente et relance la sauvegarde Dropbox.
     function syncExtrasChanged() {
-      try { localStorage.setItem('sinaread_local_timestamp', new Date().toISOString()); } catch (e) { /* ignore */ }
+      try { window.__lastSaveTs = new Date().toISOString(); localStorage.setItem('sinaread_local_timestamp', window.__lastSaveTs); } catch (e) { /* ignore */ }
+      try { scheduleStateSnapshot(); } catch (e) { /* ignore */ }
       try { triggerDropboxAutoBackup(); } catch (e) { /* ignore */ }
     }
     window.syncExtrasChanged = syncExtrasChanged;
+
+    /* ---- Persistance robuste (hors-ligne) ----
+       localStorage a un quota d'environ 5 Mo et lève une exception quand il est plein ;
+       avec des couvertures en base64, la bibliothèque n'y tenait plus et, au lancement
+       suivant, tout repartait à zéro (livres, thème, notes...), surtout hors connexion.
+       On garde donc un instantané COMPLET de l'état dans IndexedDB (quota très large),
+       relu au démarrage, avant toute synchronisation Dropbox. */
+    const APPSTATE_IDB_KEY = '__sinaread_state__';
+    var __coverMap = {};
+    var __restoredLibrary = null;
+    var idbSnapshotTimer = null;
+
+    function lsSafeSet(k, v) {
+      try { localStorage.setItem(k, v); return true; }
+      catch (e) { console.warn('[SinaRead] localStorage plein ou bloqué pour', k, e && e.name); return false; }
+    }
+    function lsSafeRemove(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+
+    function liteBooksForLocalStorage(books) {
+      const canUseIdb = !!window.indexedDB;
+      return books.map((b) => (canUseIdb && typeof b.coverUrl === 'string' && b.coverUrl.indexOf('data:') === 0)
+        ? Object.assign({}, b, { coverUrl: null }) : b);
+    }
+
+    function scheduleStateSnapshot() {
+      if (!window.indexedDB) return;
+      if (idbSnapshotTimer) clearTimeout(idbSnapshotTimer);
+      idbSnapshotTimer = setTimeout(writeStateSnapshot, 700);
+    }
+
+    async function writeStateSnapshot() {
+      if (idbSnapshotTimer) { clearTimeout(idbSnapshotTimer); idbSnapshotTimer = null; }
+      if (!window.indexedDB || !window.__lastCleanBooks) return;
+      try {
+        const keys = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.indexOf('sinaread_') === 0 || k === 'linkImportRelay') && k !== 'sinaread_library') keys[k] = localStorage.getItem(k);
+        }
+        if (readerBgImageUrl) keys['sinaread_reader_bg_image'] = readerBgImageUrl;
+        if (themeMode) keys['sinaread_theme_mode'] = themeMode;
+        if (themeMode === 'custom' && customThemeVars) keys['sinaread_custom_theme'] = JSON.stringify(customThemeVars);
+        keys['sinaread_daily_log'] = JSON.stringify(dailyReadingLog);
+        keys['sinaread_daily_goal'] = String(dailyGoalMinutes);
+        keys['sinaread_longest_streak'] = String(longestStreak);
+        keys['sinaread_collections'] = JSON.stringify(collections);
+        keys['sinaread_manual_read'] = JSON.stringify(manualReadEntries);
+        keys['sinaread_yearly_goals'] = JSON.stringify(yearlyGoals);
+        const ts = window.__lastSaveTs || localStorage.getItem('sinaread_local_timestamp') || new Date().toISOString();
+        keys['sinaread_local_timestamp'] = ts;
+        await idbSetBookFile(APPSTATE_IDB_KEY, { v: 1, timestamp: ts, library: window.__lastCleanBooks, keys: keys });
+      } catch (e) { console.warn('[SinaRead] instantané IndexedDB impossible', e); }
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && idbSnapshotTimer) writeStateSnapshot(); });
+    window.addEventListener('pagehide', () => { if (idbSnapshotTimer) writeStateSnapshot(); });
+
+    // Appelée AVANT loadAppData() : si l'instantané IndexedDB est plus complet / plus récent
+    // que localStorage (ou si localStorage a perdu la bibliothèque), on le remet en place.
+    async function restoreStateFromIDB() {
+      if (!window.indexedDB) return;
+      let snap = null;
+      try {
+        snap = await Promise.race([idbGetBookFile(APPSTATE_IDB_KEY), new Promise((r) => setTimeout(() => r(null), 4000))]);
+      } catch (e) { snap = null; }
+      if (!snap || !Array.isArray(snap.library)) return;
+      snap.library.forEach((b) => { if (b && b.id && b.coverUrl) __coverMap[b.id] = b.coverUrl; });
+      let lsLib = null, lsTs = 0;
+      try { lsLib = localStorage.getItem('sinaread_library'); lsTs = Date.parse(localStorage.getItem('sinaread_local_timestamp')) || 0; } catch (e) { /* ignore */ }
+      const snapTs = Date.parse(snap.timestamp) || 0;
+      if (!lsLib || snapTs > lsTs) {
+        lsSafeRemove('sinaread_library');   // libère de la place avant de réécrire
+        lsSafeSet('sinaread_library', JSON.stringify(liteBooksForLocalStorage(snap.library)));
+        Object.keys(snap.keys || {}).forEach((k) => lsSafeSet(k, snap.keys[k]));
+        __restoredLibrary = snap.library;
+      }
+    }
 
     function saveAppData() {
       try {
@@ -6413,30 +6490,37 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           finishedDate: b.finishedDate || null,
           finishedDates: b.finishedDates || []
         }));
-        localStorage.setItem('sinaread_library', JSON.stringify(cleanBooks));
+        window.__lastCleanBooks = cleanBooks;
+        // Les couvertures (images en base64) font vite dépasser le petit quota de
+        // localStorage (~5 Mo) : l'écriture échouait alors EN SILENCE et rien n'était
+        // conservé (livres, thème...). Elles sont maintenant gardées dans IndexedDB
+        // (voir writeStateSnapshot) ; ici on ne stocke que la version légère.
+        lsSafeSet('sinaread_library', JSON.stringify(liteBooksForLocalStorage(cleanBooks)));
 
-        localStorage.setItem('sinaread_theme_mode', themeMode);
+        lsSafeSet('sinaread_theme_mode', themeMode);
         if (themeMode === 'custom' && customThemeVars) {
-          localStorage.setItem('sinaread_custom_theme', JSON.stringify(customThemeVars));
+          lsSafeSet('sinaread_custom_theme', JSON.stringify(customThemeVars));
         }
         if (readerBgImageUrl) {
-          localStorage.setItem('sinaread_reader_bg_image', readerBgImageUrl);
+          lsSafeSet('sinaread_reader_bg_image', readerBgImageUrl);
         } else {
-          localStorage.removeItem('sinaread_reader_bg_image');
+          lsSafeRemove('sinaread_reader_bg_image');
         }
 
-        localStorage.setItem('sinaread_daily_log', JSON.stringify(dailyReadingLog));
-        localStorage.setItem('sinaread_daily_goal', String(dailyGoalMinutes));
-        localStorage.setItem('sinaread_longest_streak', String(longestStreak));
-        localStorage.setItem('sinaread_collections', JSON.stringify(collections));
-        localStorage.setItem('sinaread_manual_read', JSON.stringify(manualReadEntries));
-        localStorage.setItem('sinaread_yearly_goals', JSON.stringify(yearlyGoals));
+        lsSafeSet('sinaread_daily_log', JSON.stringify(dailyReadingLog));
+        lsSafeSet('sinaread_daily_goal', String(dailyGoalMinutes));
+        lsSafeSet('sinaread_longest_streak', String(longestStreak));
+        lsSafeSet('sinaread_collections', JSON.stringify(collections));
+        lsSafeSet('sinaread_manual_read', JSON.stringify(manualReadEntries));
+        lsSafeSet('sinaread_yearly_goals', JSON.stringify(yearlyGoals));
 
         // Horodatage de la dernière modification locale : sert à comparer
         // avec le timestamp d'une sauvegarde Dropbox lors de la sync
         // automatique au démarrage (voir autoSyncFromDropboxOnLoad), pour
         // savoir si la version distante est plus récente que la locale.
-        localStorage.setItem('sinaread_local_timestamp', new Date().toISOString());
+        window.__lastSaveTs = new Date().toISOString();
+        lsSafeSet('sinaread_local_timestamp', window.__lastSaveTs);
+        scheduleStateSnapshot();
 
         if (dropboxToken) {
           triggerDropboxAutoBackup();
@@ -18300,11 +18384,23 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       });
     });
 
-    window.onload = function() {
+    window.onload = async function() {
       // Demande au navigateur de ne jamais vider les données de l'appli (livres, réglages)
       // en cas de manque de place.
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
+      // Reprend d'abord l'état gardé en local (IndexedDB) : l'appli doit s'ouvrir avec
+      // TES livres et TES réglages même sans aucune connexion.
+      try { await restoreStateFromIDB(); } catch (e) { console.warn(e); }
       loadAppData();
+      if (__restoredLibrary && (!libraryBooks || libraryBooks.length === 0)) {
+        libraryBooks = __restoredLibrary;
+        libraryHydrationPromise = hydrateLibraryBookFiles();
+      }
+      libraryBooks.forEach((b) => { if (b && !b.coverUrl && __coverMap[b.id]) b.coverUrl = __coverMap[b.id]; });
+      // Première fois après la mise à jour : recopie l'état existant dans IndexedDB.
+      window.__lastCleanBooks = libraryBooks.map((b) => { const c = Object.assign({}, b); delete c.base64Data; return c; });
+      window.__lastSaveTs = localStorage.getItem('sinaread_local_timestamp') || null;
+      scheduleStateSnapshot();
       initTheme();
       applyGoalColor(goalColor);
       applyLanguageUI();
