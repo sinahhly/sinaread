@@ -6740,6 +6740,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           localStorage.setItem('sinaread_dropbox_token', dropboxToken);
           await customAlert("Connexion Dropbox réussie !");
           openDropboxSyncModal();
+          autoSyncFromDropboxOnLoad();
         } else {
           await customAlert("Connexion Dropbox impossible : " + ((r && r.error) || 'erreur inconnue'));
         }
@@ -6911,6 +6912,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     async function triggerDropboxBackup() {
       if (!dropboxToken) { await customAlert("Veuillez d'abord vous connecter à Dropbox."); return; }
+      if (!dropboxSyncSettled && libraryBooks.length === 0) {
+        const ok = await customConfirm("Ta bibliothèque est vide ici et la synchronisation n'a pas encore eu lieu : sauvegarder maintenant risque d'écraser ta sauvegarde Dropbox. Continuer quand même ?", "Sauvegarder");
+        if (!ok) return;
+      }
       try {
         const payload = await buildDropboxBackupPayload();
         await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
@@ -6922,8 +6927,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
     }
 
+    // Garde-fou : tant que la première synchronisation (récupération depuis Dropbox)
+    // n'est pas terminée, on n'envoie RIEN vers Dropbox. Sinon une appli encore vide
+    // (nouvelle installation, stockage vidé...) pourrait écraser la vraie sauvegarde.
+    var dropboxSyncSettled = false;
+    var dropboxSyncRunning = false;
+    var dropboxBackupPending = false;
+
     function triggerDropboxAutoBackup() {
       if (!dropboxToken) return;
+      if (!dropboxSyncSettled) { dropboxBackupPending = true; return; }
       if (dropboxAutoBackupTimeout) clearTimeout(dropboxAutoBackupTimeout);
       dropboxAutoBackupTimeout = setTimeout(async () => {
         try {
@@ -6980,39 +6993,118 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }, delay || 0);
     }
 
+    // Fusion (au lieu de remplacement) : les livres, notes, collections, journal de
+    // lecture... présents sur cet appareil sont TOUJOURS conservés ; on y ajoute ce qui
+    // vient de Dropbox. Les réglages (thème, etc.) viennent de la version la plus récente.
+    function mergeBackupWithLocal(data, remoteNewer) {
+      const keyOf = (x) => (x && typeof x === 'object' && x.id != null) ? 'id:' + x.id : JSON.stringify(x);
+      const uniq = (first, second) => {
+        const seen = new Set(), out = [];
+        (Array.isArray(first) ? first : []).concat(Array.isArray(second) ? second : []).forEach((x) => {
+          const k = keyOf(x); if (!seen.has(k)) { seen.add(k); out.push(x); }
+        });
+        return out;
+      };
+      // Livres
+      const byId = new Map();
+      libraryBooks.forEach((b) => { if (b && b.id) byId.set(b.id, b); });
+      let addedBooks = 0;
+      (Array.isArray(data.library) ? data.library : []).forEach((r) => {
+        if (!r || !r.id) return;
+        const l = byId.get(r.id);
+        if (!l) { byId.set(r.id, r); addedBooks++; return; }
+        const lt = Date.parse(l.lastOpenedAt) || 0, rt = Date.parse(r.lastOpenedAt) || 0;
+        const win = rt > lt ? r : l, lose = win === r ? l : r;
+        const m = Object.assign({}, lose, win);
+        ['notes', 'bookNotes', 'bookmarks', 'highlights', 'drawings', 'readingHistory', 'finishedDates']
+          .forEach((k) => { m[k] = uniq(win[k], lose[k]); });
+        m.hasPdf = !!(l.hasPdf || r.hasPdf);
+        if (!m.pdfAnno) m.pdfAnno = lose.pdfAnno || null;
+        if (!m.coverUrl) m.coverUrl = lose.coverUrl;
+        if (!m.base64Data) m.base64Data = l.base64Data || r.base64Data || null;
+        byId.set(r.id, m);
+      });
+      const merged = Object.assign({}, data);
+      merged.library = Array.from(byId.values());
+      // Collections (par identifiant, avec union des livres)
+      const colById = new Map();
+      collections.forEach((c) => { if (c && c.id) colById.set(c.id, Object.assign({}, c, { bookIds: (c.bookIds || []).slice() })); });
+      (Array.isArray(data.collections) ? data.collections : []).forEach((c) => {
+        if (!c || !c.id) return;
+        const e = colById.get(c.id);
+        if (!e) colById.set(c.id, c);
+        else e.bookIds = Array.from(new Set(e.bookIds.concat(c.bookIds || [])));
+      });
+      merged.collections = Array.from(colById.values());
+      // Journal de lecture : on garde le plus grand temps de chaque jour
+      const log = Object.assign({}, data.dailyReadingLog || {});
+      Object.keys(dailyReadingLog).forEach((d) => { log[d] = Math.max(log[d] || 0, dailyReadingLog[d] || 0); });
+      merged.dailyReadingLog = log;
+      merged.longestStreak = Math.max(longestStreak || 0, data.longestStreak || 0);
+      merged.manualReadEntries = uniq(manualReadEntries, data.manualReadEntries);
+      merged.yearlyGoals = remoteNewer ? Object.assign({}, yearlyGoals, data.yearlyGoals) : Object.assign({}, data.yearlyGoals, yearlyGoals);
+      if (!remoteNewer) {
+        // Les réglages locaux sont plus récents : ils gardent la priorité.
+        merged.themeMode = themeMode; merged.customThemeVars = customThemeVars;
+        merged.readerBgImageUrl = readerBgImageUrl; merged.dailyGoalMinutes = dailyGoalMinutes;
+        merged.librarySortMode = librarySortMode; merged.calendarStyle = calendarStyle; merged.goalColor = goalColor || null;
+        delete merged.readerSettings; delete merged.readAloud; delete merged.translateLang;
+      }
+      return { merged: merged, addedBooks: addedBooks };
+    }
+
     async function autoSyncFromDropboxOnLoad() {
-      if (!dropboxToken) return;
+      if (!dropboxToken || dropboxSyncRunning || dropboxSyncSettled) return;
+      dropboxSyncRunning = true;
       try {
         showDropboxSyncIndicator('Synchronisation…');
-        const buffer = await dropboxDownloadFile('/sinaread_backup.json');
-        const text = new TextDecoder('utf-8').decode(buffer);
-        const data = JSON.parse(text);
-        if (!data || !data.library) { hideDropboxSyncIndicator(300); return; }
+        let data = null;
+        try {
+          const buffer = await dropboxDownloadFile('/sinaread_backup.json');
+          data = JSON.parse(new TextDecoder('utf-8').decode(buffer));
+        } catch (e) {
+          // 409 = aucune sauvegarde n'existe encore sur Dropbox : on peut envoyer la nôtre.
+          if (!/\(409\)/.test(String(e && e.message))) throw e;
+        }
 
-        const remoteTime = data.timestamp ? new Date(data.timestamp).getTime() : 0;
+        const remoteTime = data && data.timestamp ? new Date(data.timestamp).getTime() : 0;
         const localTimeRaw = localStorage.getItem('sinaread_local_timestamp');
         const localTime = localTimeRaw ? new Date(localTimeRaw).getTime() : 0;
+        const remoteNewer = remoteTime > localTime;
 
-        if (remoteTime > localTime) {
-          await applyDropboxBackupPayload(data);
-          // applyDropboxBackupPayload appelle saveAppData(), qui vient de
-          // remettre sinaread_local_timestamp à "maintenant" et a donc
-          // aussi redéclenché un ré-upload auto vers Dropbox (inutile mais
-          // inoffensif) : on aligne l'horodatage local sur celui de la
-          // sauvegarde distante pour refléter la vraie date de la donnée.
-          localStorage.setItem('sinaread_local_timestamp', data.timestamp);
-          showDropboxSyncIndicator('Synchronisé');
-          hideDropboxSyncIndicator(1500);
+        // La récupération a réussi : à partir de maintenant, les sauvegardes vers Dropbox sont autorisées.
+        dropboxSyncSettled = true;
+
+        if (data && data.library) {
+          const r = mergeBackupWithLocal(data, remoteNewer);
+          if (remoteNewer || r.addedBooks > 0) {
+            await applyDropboxBackupPayload(r.merged);
+            if (remoteNewer && r.addedBooks === 0) localStorage.setItem('sinaread_local_timestamp', data.timestamp);
+            showDropboxSyncIndicator('Synchronisé');
+            hideDropboxSyncIndicator(1500);
+          } else {
+            hideDropboxSyncIndicator(300);
+          }
         } else {
           hideDropboxSyncIndicator(300);
         }
+        // Ce qui n'existe qu'ici (ou a été modifié hors-ligne) part maintenant vers Dropbox.
+        if (dropboxBackupPending || localTime > remoteTime) { dropboxBackupPending = false; triggerDropboxAutoBackup(); }
       } catch (e) {
-        // Pas de sauvegarde trouvée, token expiré, ou hors-ligne : on ne
-        // dérange pas l'utilisateur, la sync silencieuse échoue en silence.
-        if (e.message === 'AUTH_EXPIRED') { dropboxToken = null; localStorage.removeItem('sinaread_dropbox_token'); }
+        // Hors-ligne, token expiré... : on ne touche à rien en local, et on réessaiera
+        // dès que la connexion revient (voir plus bas).
+        if (e && e.message === 'AUTH_EXPIRED') { dropboxToken = null; localStorage.removeItem('sinaread_dropbox_token'); }
         hideDropboxSyncIndicator(300);
+      } finally {
+        dropboxSyncRunning = false;
       }
     }
+
+    // Réessaie la synchronisation dès que le réseau revient ou que l'appli repasse au premier plan.
+    window.addEventListener('online', () => { autoSyncFromDropboxOnLoad(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) autoSyncFromDropboxOnLoad();
+    });
 
     // Mode du navigateur Dropbox actuellement ouvert : 'open' (accueil →
     // "Ouvrir" : le livre choisi s'ouvre directement dans le lecteur, sans
@@ -18209,6 +18301,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     });
 
     window.onload = function() {
+      // Demande au navigateur de ne jamais vider les données de l'appli (livres, réglages)
+      // en cas de manque de place.
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
       loadAppData();
       initTheme();
       applyGoalColor(goalColor);
