@@ -6547,6 +6547,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           readTime: b.readTime,
           rawDate: b.rawDate,
           readingHistory: b.readingHistory || [],
+          deletedHistory: b.deletedHistory || [],
           lastOpenedAt: b.lastOpenedAt || null,
           posAt: b.posAt || null,
           finishedDate: b.finishedDate || null,
@@ -7169,6 +7170,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const m = Object.assign({}, lose, win);
         ['notes', 'bookNotes', 'bookmarks', 'highlights', 'drawings', 'readingHistory', 'finishedDates']
           .forEach((k) => { m[k] = uniq(win[k], lose[k]); });
+        // Entrées du calendrier supprimées sur l'un des appareils : elles restent supprimées.
+        m.deletedHistory = uniq(win.deletedHistory, lose.deletedHistory).slice(-500);
+        const dead = new Set(m.deletedHistory.map((t) => t.k));
+        m.readingHistory = (m.readingHistory || []).filter((e) => !dead.has(JSON.stringify(e)));
+        if (JSON.stringify(m.readingHistory) !== JSON.stringify(l.readingHistory || []) ||
+            m.deletedHistory.length !== (l.deletedHistory || []).length) remoteWon++;
         m.hasPdf = !!(l.hasPdf || r.hasPdf);
         m.readTime = Math.max(Number(l.readTime) || 0, Number(r.readTime) || 0) || m.readTime;
         m.posAt = Math.max(Number(l.posAt) || 0, Number(r.posAt) || 0, Number(l.lastOpenedAt) || 0, Number(r.lastOpenedAt) || 0) || null;
@@ -16275,7 +16282,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         return entryDateKey === dateKey && entryTime === timeStr;
       });
       if (!alreadyExists) {
-        book.readingHistory.push({ dateKey: dateKey, time: timeStr });
+        const newEntry = { dateKey: dateKey, time: timeStr };
+        book.readingHistory.push(newEntry);
+        if (book.deletedHistory) { const nk = JSON.stringify(newEntry); book.deletedHistory = book.deletedHistory.filter(t => t.k !== nk); }
       }
     }
 
@@ -18311,7 +18320,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       e.stopPropagation();
       const book = libraryBooks.find(b => b.id === bookId);
       if (book && book.readingHistory) {
-        book.readingHistory.splice(entryIndex, 1);
+        const removed = book.readingHistory.splice(entryIndex, 1)[0];
+        // Pierre tombale : mémorise la suppression pour que la synchronisation (fusion) ne
+        // ressuscite pas cette entrée depuis un autre appareil ou une ancienne sauvegarde.
+        book.deletedHistory = (book.deletedHistory || []).concat([{ k: JSON.stringify(removed), at: Date.now() }]).slice(-500);
         saveAppData();
         renderCalendar();
       }
