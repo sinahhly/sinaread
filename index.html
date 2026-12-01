@@ -744,6 +744,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       flex-shrink: 0;
     }
     .collection-tile:hover { background: rgba(0,0,0,0.08); }
+    /* Case « Ajouter un livre » : prend la largeur de sa colonne ; sa hauteur est
+       alignée par JavaScript sur la couverture du dernier livre (voir syncAddBookTile). */
+    /* Page Collections : toutes les vignettes (y compris « Nouvelle collection ») remplissent
+       leur colonne avec les proportions moyennes d'une couverture de livre (2:3), au lieu
+       d'une petite taille fixe de 145 x 212 px. */
+    #collectionsGrid > * { width: 100%; height: auto; aspect-ratio: 2 / 3; align-self: start; }
+    #collectionsGrid > .collection-tile { border-radius: 4px; }
+    .collection-tile.add-book-fit-tile { width: 100%; height: 212px; border-radius: 4px; align-self: start; }
+    .collection-add-book-tile { align-self: start; border-radius: 4px; }
     .collection-tile i { font-size: 1.8rem; color: var(--primary-color); }
     .collection-tile span { font-size: 0.85rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; }
     .collection-tile small { opacity: 0.6; }
@@ -17353,6 +17362,34 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return sorted;
     }
 
+    // La case « Ajouter un livre » épouse les dimensions de la couverture du livre qui
+    // la précède (même largeur de colonne, même hauteur), même si les couvertures n'ont
+    // pas toutes les mêmes proportions. Se remet à jour quand l'image finit de charger
+    // ou quand la fenêtre change de taille.
+    var __addTileObservers = {};
+    function syncAddBookTile(gridId, tileSelector) {
+      const grid = document.getElementById(gridId);
+      if (!grid) return;
+      if (__addTileObservers[gridId]) { __addTileObservers[gridId].disconnect(); delete __addTileObservers[gridId]; }
+      const tile = grid.querySelector(tileSelector);
+      if (!tile) return;
+      const covers = grid.querySelectorAll('.book-card-3d .book-cover');
+      const last = covers[covers.length - 1];
+      if (!last) return; // aucun livre : taille par défaut
+      const apply = () => {
+        const h = last.getBoundingClientRect().height;
+        if (h > 0) { tile.style.width = '100%'; tile.style.aspectRatio = 'auto'; tile.style.height = h + 'px'; }
+      };
+      apply();
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(apply);
+        ro.observe(last);
+        __addTileObservers[gridId] = ro;
+      }
+      const img = last.querySelector('img');
+      if (img && !img.complete) img.addEventListener('load', apply, { once: true });
+    }
+
     function renderLibraryGrid() {
       detachOrphanBookMenus();
       const grid = document.getElementById('libraryGrid');
@@ -17363,11 +17400,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         grid.insertAdjacentHTML('beforeend', createBookCardHtml(book, 'library'));
       });
       grid.insertAdjacentHTML('beforeend', `
-        <div class="collection-tile" onclick="openAddBookImportModal()">
+        <div class="collection-tile add-book-fit-tile" onclick="openAddBookImportModal()">
           <i class="fa-solid fa-plus"></i>
           <span>Ajouter un livre</span>
         </div>
       `);
+      syncAddBookTile('libraryGrid', '.add-book-fit-tile');
       applyLibrarySelectModeToDOM();
       if (librarySortMode === 'manual') {
         enableLibraryDragAndDrop();
@@ -17933,6 +17971,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         grid.insertAdjacentHTML('beforeend', createBookCardHtml(book, 'library', col.id));
       });
       grid.insertAdjacentHTML('beforeend', `<div class="collection-add-book-tile" onclick="openAddBooksToCollectionModal('${col.id}')" title="Ajouter des livres"><i class="fa-solid fa-plus"></i></div>`);
+      syncAddBookTile('collectionBooksGrid', '.collection-add-book-tile');
     }
 
     function openCompletedBooksPage() {
