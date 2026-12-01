@@ -1588,25 +1588,6 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bottom-nav-pill button:hover { transform: scale(1.08); }
     .bottom-nav-pill button.active-mode { background: var(--primary-color); color: #fff; }
 
-    .bottom-nav-search {
-      width: calc(var(--nav-thickness) + 2 * var(--nav-pad) + 2px);
-      height: calc(var(--nav-thickness) + 2 * var(--nav-pad) + 2px);
-      border-radius: 50%;
-      border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
-      background: var(--card-bg);
-
-
-      color: var(--text-color);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: var(--nav-icon-font);
-      cursor: pointer;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
-      transition: transform 0.15s ease;
-    }
-
-    .bottom-nav-search:hover { transform: scale(1.08); }
 
     .search-results-list {
       display: grid;
@@ -1953,10 +1934,53 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       text-overflow: ellipsis;
     }
 
+    /* ===== Couvertures « Apple Livres » : plates, coins légèrement arrondis,
+       ombre douce portée en dessous ; statut à gauche (NOUVEAU / 12 % / Terminé),
+       nuage de synchronisation + menu « ••• » à droite. ===== */
+    .book-card-3d { perspective: none; gap: 12px; }
+    .book-card-3d .book-cover {
+      border-radius: 4px;
+      transform-style: flat;
+      background-color: transparent;
+      box-shadow: 0 10px 22px -6px rgba(0,0,0,0.32), 0 2px 5px rgba(0,0,0,0.10);
+    }
+    .book-card-3d .book-cover::before,
+    .book-card-3d .book-cover::after { display: none; }
+    .book-card-3d:hover .book-cover,
+    .book-card-3d:active .book-cover {
+      transform: none;
+      box-shadow: 0 12px 26px -6px rgba(0,0,0,0.38), 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .book-card-3d .book-cover.book-cover-fallback { background-color: #f5f5f5; }
+    .book-card-3d .book-progress-text {
+      font-size: 0.95rem;
+      font-weight: 400;
+      opacity: 0.55;
+      letter-spacing: 0.01em;
+    }
+    .book-new-badge {
+      display: inline-block;
+      background: #1f4a96;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      line-height: 1;
+      padding: 7px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .book-actions-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto; }
+    .book-sync-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; opacity: 0.5; color: var(--text-color); }
+    .book-sync-icon[data-state="off"] { display: none; }
+    .book-sync-icon svg { width: 22px; height: 22px; }
+    .book-card-3d .book-options-btn { opacity: 0.5; font-size: 1.1rem; width: 30px; height: 30px; }
+
     .grid-cards {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-      gap: 22px 14px;
+      gap: 30px 18px;
     }
 
     /* Dans une grille, la couverture et la barre de progression
@@ -4256,8 +4280,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       .book-progress-container {
         width: 110px;
       }
-      .bottom-nav-pill button,
-      .bottom-nav-search {
+      .bottom-nav-pill button {
         width: var(--nav-btn-size);
         height: var(--nav-btn-size);
         font-size: var(--nav-icon-font);
@@ -4451,10 +4474,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       <button id="navCollectionsBtn" onclick="openCollectionsPage()" title="Collections"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.500 3.800h9M5.500 7h13"/><rect x="3.500" y="10" width="17" height="10.500" rx="2.200"/></svg></button>
       <button id="navCalendarBtn" onclick="openCalendarPage()" title="Calendrier de lecture"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/></svg></button>
       <button id="navBackupBtn" onclick="openDropboxSyncModal()" title="Sauvegarde"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.200 19a4.500 4.500 0 0 1-.8-8.900A6 6 0 0 1 17.900 9.200 4.900 4.900 0 0 1 17.500 19z"/></svg></button>
+      <button id="navSearchBtn" onclick="openSearchModal()" title="Recherche"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.800" cy="10.800" r="6.600"/><path d="m15.700 15.700 5 5"/></svg></button>
     </div>
-    <button class="bottom-nav-search" id="navSearchBtn" onclick="openSearchModal()" title="Recherche">
-      <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.800" cy="10.800" r="6.600"/><path d="m15.700 15.700 5 5"/></svg>
-    </button>
   </div>
 
   <main id="mainContent">
@@ -6487,6 +6508,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           rawDate: b.rawDate,
           readingHistory: b.readingHistory || [],
           lastOpenedAt: b.lastOpenedAt || null,
+          posAt: b.posAt || null,
           finishedDate: b.finishedDate || null,
           finishedDates: b.finishedDates || []
         }));
@@ -7020,12 +7042,14 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     function triggerDropboxAutoBackup() {
       if (!dropboxToken) return;
-      if (!dropboxSyncSettled) { dropboxBackupPending = true; return; }
+      if (!dropboxSyncSettled) { dropboxBackupPending = true; window.__dropboxDirty = true; updateBookSyncIcons(); return; }
+      window.__dropboxDirty = true; updateBookSyncIcons();
       if (dropboxAutoBackupTimeout) clearTimeout(dropboxAutoBackupTimeout);
       dropboxAutoBackupTimeout = setTimeout(async () => {
         try {
           const payload = await buildDropboxBackupPayload();
           await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+          window.__dropboxDirty = false; updateBookSyncIcons();
         } catch (e) {
           if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); }
         }
@@ -7092,17 +7116,22 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // Livres
       const byId = new Map();
       libraryBooks.forEach((b) => { if (b && b.id) byId.set(b.id, b); });
-      let addedBooks = 0;
+      let addedBooks = 0, remoteWon = 0;
       (Array.isArray(data.library) ? data.library : []).forEach((r) => {
         if (!r || !r.id) return;
         const l = byId.get(r.id);
         if (!l) { byId.set(r.id, r); addedBooks++; return; }
-        const lt = Date.parse(l.lastOpenedAt) || 0, rt = Date.parse(r.lastOpenedAt) || 0;
+        // Où as-tu lu en dernier (tous appareils confondus) ? Les horodatages sont des nombres (Date.now()).
+        const stamp = (x) => Math.max(Number(x.posAt) || 0, Number(x.lastOpenedAt) || 0);
+        const lt = stamp(l), rt = stamp(r);
         const win = rt > lt ? r : l, lose = win === r ? l : r;
+        if (win === r) remoteWon++;
         const m = Object.assign({}, lose, win);
         ['notes', 'bookNotes', 'bookmarks', 'highlights', 'drawings', 'readingHistory', 'finishedDates']
           .forEach((k) => { m[k] = uniq(win[k], lose[k]); });
         m.hasPdf = !!(l.hasPdf || r.hasPdf);
+        m.readTime = Math.max(Number(l.readTime) || 0, Number(r.readTime) || 0) || m.readTime;
+        m.posAt = Math.max(Number(l.posAt) || 0, Number(r.posAt) || 0, Number(l.lastOpenedAt) || 0, Number(r.lastOpenedAt) || 0) || null;
         if (!m.pdfAnno) m.pdfAnno = lose.pdfAnno || null;
         if (!m.coverUrl) m.coverUrl = lose.coverUrl;
         if (!m.base64Data) m.base64Data = l.base64Data || r.base64Data || null;
@@ -7134,11 +7163,19 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         merged.librarySortMode = librarySortMode; merged.calendarStyle = calendarStyle; merged.goalColor = goalColor || null;
         delete merged.readerSettings; delete merged.readAloud; delete merged.translateLang;
       }
-      return { merged: merged, addedBooks: addedBooks };
+      return { merged: merged, addedBooks: addedBooks, remoteWon: remoteWon };
     }
 
     async function autoSyncFromDropboxOnLoad() {
-      if (!dropboxToken || dropboxSyncRunning || dropboxSyncSettled) return;
+      if (!dropboxToken || dropboxSyncRunning) return;
+      if (dropboxSyncSettled) {
+        // Déjà synchronisée pendant cette session : on ne recommence que si l'appli revient au
+        // premier plan depuis plus d'une minute et qu'aucun livre n'est ouvert (pour ne pas
+        // perturber une lecture en cours).
+        const rv = document.getElementById('reader-view');
+        const reading = rv && rv.style.display === 'flex';
+        if (reading || Date.now() - (window.__lastSyncAt || 0) < 60000) return;
+      }
       dropboxSyncRunning = true;
       try {
         showDropboxSyncIndicator('Synchronisation…');
@@ -7158,12 +7195,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         // La récupération a réussi : à partir de maintenant, les sauvegardes vers Dropbox sont autorisées.
         dropboxSyncSettled = true;
+        window.__lastSyncAt = Date.now();
 
         if (data && data.library) {
           const r = mergeBackupWithLocal(data, remoteNewer);
-          if (remoteNewer || r.addedBooks > 0) {
+          if (remoteNewer || r.addedBooks > 0 || r.remoteWon > 0) {
             await applyDropboxBackupPayload(r.merged);
-            if (remoteNewer && r.addedBooks === 0) localStorage.setItem('sinaread_local_timestamp', data.timestamp);
+            if (remoteNewer && r.addedBooks === 0 && r.remoteWon === 0) localStorage.setItem('sinaread_local_timestamp', data.timestamp);
             showDropboxSyncIndicator('Synchronisé');
             hideDropboxSyncIndicator(1500);
           } else {
@@ -7181,6 +7219,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         hideDropboxSyncIndicator(300);
       } finally {
         dropboxSyncRunning = false;
+        updateBookSyncIcons();
       }
     }
 
@@ -8126,7 +8165,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           pdfvUpdateInfo();
           clearTimeout(pdfv.saveTimer);
           pdfv.saveTimer = setTimeout(() => {
-            pdfv.book.pdfLastPage = pdfv.curPage;
+            pdfv.book.pdfLastPage = pdfv.curPage; pdfv.book.posAt = Date.now();
             if (pdfv.pdfOnly) pdfv.book.progress = Math.round(pdfv.curPage / pdfv.doc.numPages * 100);
             pdfvSave();
           }, 800);
@@ -8206,7 +8245,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const wasPrimary = pdfv && pdfv.primary;
       if (pdfv && !pdfv.primary && pdfv.book.hasPdf) pdfv.book.lastMode = 'epub'; // retour à la lecture EPUB
       if (pdfv) {
-        try { clearTimeout(pdfv.saveTimer); pdfv.book.pdfLastPage = pdfv.curPage; if (pdfv.pdfOnly) pdfv.book.progress = Math.round(pdfv.curPage / pdfv.doc.numPages * 100); pdfvSave(); } catch (e) { /* ignore */ }
+        try { clearTimeout(pdfv.saveTimer); pdfv.book.pdfLastPage = pdfv.curPage; pdfv.book.posAt = Date.now(); if (pdfv.pdfOnly) pdfv.book.progress = Math.round(pdfv.curPage / pdfv.doc.numPages * 100); pdfvSave(); } catch (e) { /* ignore */ }
         try { if (pdfv.observer) pdfv.observer.disconnect(); pdfv.doc.destroy(); } catch (e) { /* ignore */ }
       }
       pdfv = null;
@@ -9561,7 +9600,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function applyBookProgress(book, pctInt) {
       if (!book) return;
       const wasFinished = (book.progress || 0) >= 100;
-      book.progress = pctInt;
+      book.progress = pctInt; book.posAt = Date.now();
       if (pctInt >= 100 && !wasFinished) {
         recordBookFinished(book, new Date().toISOString().split('T')[0]);
       } else if (pctInt < 100 && wasFinished) {
@@ -9591,7 +9630,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const book = libraryBooks.find(b => b.id === bookId);
       if (!book) return;
       book.previousProgress = book.progress || 0;
-      book.progress = 100;
+      book.progress = 100; book.posAt = Date.now();
       recordBookFinished(book, new Date().toISOString().split('T')[0]);
       saveAppData();
       refreshBookViews();
@@ -9612,12 +9651,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         book.progress = (typeof book.previousProgress === 'number' && book.previousProgress < 100)
           ? book.previousProgress
           : 50;
+        book.posAt = Date.now();
         unrecordLastBookFinished(book);
       } else {
         // Marque le livre comme terminé (un livre relu peut ainsi être compté
         // à nouveau, y compris plusieurs fois la même année)
         book.previousProgress = book.progress || 0;
-        book.progress = 100;
+        book.progress = 100; book.posAt = Date.now();
         recordBookFinished(book, new Date().toISOString().split('T')[0]);
       }
 
@@ -10016,6 +10056,27 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       reader.readAsArrayBuffer(file);
     }
 
+    // État affiché par le petit nuage sous chaque couverture :
+    //   ok = tout est sauvegardé sur Dropbox ; pending = modifications pas encore envoyées ;
+    //   off = Dropbox non connecté (nuage masqué).
+    function bookSyncState() {
+      if (!dropboxToken) return 'off';
+      return (dropboxSyncSettled && !window.__dropboxDirty) ? 'ok' : 'pending';
+    }
+    function bookSyncIconSvg(state) {
+      const alert = state === 'pending' ? '<path d="M12 10.2v3.4"/><path d="M12 16.1v.01"/>' : '';
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 19h9.6a4.2 4.2 0 0 0 .6-8.36A5.6 5.6 0 0 0 6.6 9.5 4.8 4.8 0 0 0 7.2 19z"/>' + alert + '</svg>';
+    }
+    function bookSyncTitle(state) {
+      return state === 'ok' ? 'Synchronisé avec Dropbox' : 'Modifications en attente de synchronisation';
+    }
+    function updateBookSyncIcons() {
+      const st = bookSyncState();
+      document.querySelectorAll('.book-sync-icon').forEach((el) => {
+        el.dataset.state = st; el.title = bookSyncTitle(st); el.innerHTML = bookSyncIconSvg(st);
+      });
+    }
+
     function createBookCardHtml(book, contextType, collectionId) {
       const isFinished = (book.progress || 0) >= 100;
       const coverHtml = book.coverUrl
@@ -10024,7 +10085,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
       const statusText = (isFinished && book.finishedDate)
         ? `Terminé le ${formatDateDMY(book.finishedDate)}`
-        : (isFinished ? 'Terminé' : `${book.progress || 0}%`);
+        : (isFinished ? 'Terminé' : `${book.progress || 0}\u00A0%`);
+      const isNewBook = !isFinished && !(book.progress > 0) && !book.lastOpenedAt;
+      const statusHtml = isNewBook
+        ? '<span class="book-new-badge">Nouveau</span>'
+        : `<span class="book-progress-text">${statusText}</span>`;
+      const syncState = bookSyncState();
 
       return `
         <div class="book-card-3d" id="card_${contextType}_${book.id}" data-book-id="${book.id}">
@@ -10040,10 +10106,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             </div>
           </div>
           <div class="book-progress-container">
-            <span class="book-progress-text">${statusText}</span>
-            <button class="book-options-btn" onclick="toggleBookMenu(event, '${book.id}', '${contextType}')" title="Options">
-              <i class="fa-solid fa-ellipsis"></i>
-            </button>
+            ${statusHtml}
+            <span class="book-actions-right">
+              <span class="book-sync-icon" data-state="${syncState}" title="${bookSyncTitle(syncState)}">${bookSyncIconSvg(syncState)}</span>
+              <button class="book-options-btn" onclick="toggleBookMenu(event, '${book.id}', '${contextType}')" title="Options">
+                <i class="fa-solid fa-ellipsis"></i>
+              </button>
+            </span>
           </div>
         </div>
       `;
@@ -10202,7 +10271,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // resynchronisées depuis Dropbox) peuvent ne pas avoir d'id/couleur : on
       // les complète pour que le post-it + le léger fond restent cohérents.
       if (currentOpenedBook.notes) currentOpenedBook.notes.forEach(ensureNoteDefaults);
-      book.lastOpenedAt = Date.now();
+      book.lastOpenedAt = Date.now(); book.posAt = Math.max(book.posAt || 0, book.lastOpenedAt);
       updateQmContenuProgress(book.progress || 0);
       sessionStartTimestamp = Date.now();
       if (goalCheckIntervalId) clearInterval(goalCheckIntervalId);
@@ -10335,7 +10404,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             // Mémorisée en mémoire à chaque changement de page ; effectivement
             // écrite sur disque quand saveAppData() tourne (notamment à la
             // fermeture du lecteur, voir closeReader()).
-            book.lastCfi = location.start.cfi;
+            book.lastCfi = location.start.cfi; book.posAt = Date.now();
 
             // Progression : seulement si l'index des positions est prêt. Sinon epub.js renvoie null,
             // ce qui était pris pour 0 % et écrasait la vraie progression (affichée « 0 % » à tort).
@@ -15157,7 +15226,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             }
             currentSessionEndPage = getGlobalPageNumber(location.end?.cfi, location.end?.displayed?.page || location.end?.index || pageNow);
 
-            currentOpenedBook.lastCfi = location.start.cfi;
+            currentOpenedBook.lastCfi = location.start.cfi; currentOpenedBook.posAt = Date.now();
 
             // Voir getSafeReadingPercent : null tant que l'index des positions n'est pas prêt (≠ 0 %).
             const pctSafe = getSafeReadingPercent(location.start.cfi);
@@ -17382,7 +17451,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       libraryBooks.forEach(book => {
         if (selectedLibraryBookIds.has(book.id)) {
           book.previousProgress = book.progress || 0;
-          book.progress = 100;
+          book.progress = 100; book.posAt = Date.now();
           recordBookFinished(book, todayStr);
         }
       });
@@ -18036,15 +18105,6 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         b.style.height = thickness + 'px';
         b.style.fontSize = iconFont + 'rem';
       });
-
-      // La loupe a la même épaisseur que la barre (pilule + padding)
-      const searchBtn = document.getElementById('navSearchBtn');
-      if (searchBtn) {
-        const side = thickness + 2 * pad + 2;
-        searchBtn.style.width = side + 'px';
-        searchBtn.style.height = side + 'px';
-        searchBtn.style.fontSize = iconFont + 'rem';
-      }
     }
 
     window.addEventListener('resize', () => {
