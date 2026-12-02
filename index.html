@@ -744,6 +744,21 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       flex-shrink: 0;
     }
     .collection-tile:hover { background: rgba(0,0,0,0.08); }
+    /* Liste Dropbox : couverture à gauche, titre, case à cocher (sélection multiple) */
+    .dbx-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: rgba(0,0,0,0.03); border-radius: 8px; cursor: pointer; }
+    .dbx-row.selected { background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
+    .dbx-cover { width: 46px; height: 68px; flex-shrink: 0; border-radius: 2px 4px 4px 2px; background: rgba(0,0,0,0.07) center/cover no-repeat;
+      display: flex; align-items: center; justify-content: center; color: rgba(0,0,0,0.3); font-size: 1.2rem; box-shadow: 0 3px 8px rgba(0,0,0,0.18); }
+    .dbx-cover.has-cover { box-shadow: 0 5px 12px -3px rgba(0,0,0,0.35), 0 0 0 0.5px rgba(0,0,0,0.12); }
+    .dbx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .dbx-info strong { font-size: 0.92rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .dbx-info span { font-size: 0.75rem; opacity: 0.6; }
+    .dbx-check { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--primary-color); cursor: pointer; }
+    .dbx-open-btn { padding: 6px 12px; background: var(--primary-color); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.8rem; }
+    .dbx-bar-btn { padding: 9px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.85rem; }
+    .dbx-bar-btn.primary { background: var(--primary-color); color: #fff; }
+    .dbx-bar-btn.primary:disabled { opacity: 0.4; cursor: default; }
+    .dbx-bar-btn.secondary { background: rgba(0,0,0,0.07); color: var(--text-color); }
     /* Case « Ajouter un livre » : prend la largeur de sa colonne ; sa hauteur est
        alignée par JavaScript sur la couverture du dernier livre (voir syncAddBookTile). */
     /* Page Collections : toutes les vignettes (y compris « Nouvelle collection ») remplissent
@@ -1164,10 +1179,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       gap: 8px;
       padding: 10px 12px;
       max-width: calc(100vw - 16px);
-      background: rgba(30,30,34,0.94);
-      color: #fff;
+      background: color-mix(in srgb, var(--card-bg) 96%, transparent);
+      color: var(--text-color);
+      border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
       border-radius: 18px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       font-size: 0.8rem;
@@ -1175,31 +1191,31 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     #inkToolbar .ink-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
     #inkToolbar .ink-tool {
       display: flex; flex-direction: column; align-items: center; gap: 2px;
-      background: rgba(255,255,255,0.08); color: #fff; border: 1px solid transparent;
+      background: color-mix(in srgb, var(--text-color) 9%, transparent); color: var(--text-color); border: 1px solid transparent;
       border-radius: 12px; padding: 6px 10px; cursor: pointer; font-size: 0.95rem; min-width: 52px;
     }
     #inkToolbar .ink-tool span { font-size: 0.62rem; opacity: 0.85; }
     #inkToolbar .ink-tool.ink-small { min-width: 36px; padding: 8px; }
-    #inkToolbar .ink-tool.active { background: var(--primary-color); border-color: rgba(255,255,255,0.5); }
+    #inkToolbar .ink-tool.active { background: var(--primary-color); color: #fff; border-color: color-mix(in srgb, var(--text-color) 35%, transparent); }
     #inkToolbar .ink-tool:disabled { opacity: 0.35; cursor: default; }
-    #inkToolbar .ink-sep { width: 1px; height: 28px; background: rgba(255,255,255,0.2); margin: 0 2px; }
+    #inkToolbar .ink-sep { width: 1px; height: 28px; background: color-mix(in srgb, var(--text-color) 22%, transparent); margin: 0 2px; }
     #inkToolbar .ink-done {
-      background: #fff; color: #111; border: none; border-radius: 14px; padding: 8px 14px; font-weight: 700; cursor: pointer;
+      background: var(--text-color); color: var(--card-bg); border: none; border-radius: 14px; padding: 8px 14px; font-weight: 700; cursor: pointer;
     }
     #inkToolbar .ink-swatch {
-      width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
+      width: 26px; height: 26px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text-color) 35%, transparent);
       cursor: pointer; padding: 0; position: relative; overflow: hidden; display: inline-block;
     }
-    #inkToolbar .ink-swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--primary-color); }
+    #inkToolbar .ink-swatch.active { border-color: var(--text-color); box-shadow: 0 0 0 2px var(--primary-color); }
     #inkToolbar .ink-swatch-custom { background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red); }
     #inkToolbar .ink-swatch-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
     #inkToolbar .ink-label { font-size: 0.7rem; opacity: 0.75; min-width: 62px; text-align: left; }
     #inkToolbar input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--primary-color); }
     #inkToolbar .ink-chip {
-      background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.18);
+      background: color-mix(in srgb, var(--text-color) 9%, transparent); color: var(--text-color); border: 1px solid color-mix(in srgb, var(--text-color) 20%, transparent);
       border-radius: 14px; padding: 5px 11px; font-size: 0.72rem; cursor: pointer;
     }
-    #inkToolbar .ink-chip.active { background: var(--primary-color); border-color: transparent; }
+    #inkToolbar .ink-chip.active { background: var(--primary-color); color: #fff; border-color: transparent; }
     #inkToolbar { width: min(560px, calc(100vw - 16px)); box-sizing: border-box; }
     @media (max-width: 560px) {
       #inkToolbar { padding: 8px 8px; gap: 6px; }
@@ -2110,6 +2126,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       white-space: nowrap;
     }
 
+    .theme-switcher { display: flex; align-items: center; }
+    #syncNowBtn { position: relative; }
+    #syncNowBtn[data-state="pending"]::after { content:''; position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background:#f59e0b; }
+    #syncNowBtn.syncing i { animation: fa-spin 1s linear infinite; }
     .action-card {
       background: var(--card-bg);
       color: var(--text-color);
@@ -4491,6 +4511,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       </div>
 
       <div class="theme-switcher">
+        <button class="icon-btn" id="syncNowBtn" type="button" onclick="syncNow()" data-state="off" title="Synchroniser">
+          <i class="fa-solid fa-arrows-rotate"></i>
+        </button>
         <button class="icon-btn" id="themeToggleBtn" onclick="toggleThemePopover(event)" title="Apparence">
           <i class="fa-solid fa-circle-half-stroke" id="themeToggleIcon"></i>
         </button>
@@ -4719,6 +4742,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           <button onclick="triggerDropboxRestore()" style="padding: 10px; background: rgba(0,0,0,0.06); color: var(--text-color); border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
             <i class="fa-solid fa-cloud-arrow-down"></i> Restaurer depuis Dropbox
           </button>
+          <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
+            <input type="checkbox" id="autoSyncLaunchToggle" onchange="toggleAutoSyncLaunch(this.checked)" style="margin-top:3px;">
+            <span>Synchroniser automatiquement au lancement et au retour en ligne<br><span style="opacity:.6; font-size:.7rem;">Désactivé = rien ne part ni ne revient tant que tu n'appuies pas sur « Synchroniser » (accueil).</span></span>
+          </label>
           <button onclick="logoutDropbox()" style="background: none; border: none; color: #e53935; cursor: pointer; text-align: left; font-size: 0.8rem; margin-top: 5px;">Se déconnecter de Dropbox</button>
         </div>
         <hr style="border: none; border-top: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent); margin: 4px 0;">
@@ -4745,6 +4772,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       <div id="dropboxFileList" style="display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto;">
         <span class="empty-message">Chargement des fichiers Dropbox...</span>
       </div>
+      <div id="dropboxSelectBar" style="display:none; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid rgba(0,0,0,0.08);"></div>
     </div>
   </div>
 
@@ -5088,7 +5116,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           <span>Lien</span>
         </div>
       </div>
-      <input type="file" id="libraryFileUploader" accept=".epub,.pdf" style="display:none">
+      <input type="file" id="libraryFileUploader" accept=".epub,.pdf" multiple style="display:none">
     </div>
   </div>
 
@@ -6863,6 +6891,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
       const uriEl = document.getElementById('dropboxRedirectUri');
       if (uriEl) uriEl.textContent = dropboxRedirectUri();
+      const autoT = document.getElementById('autoSyncLaunchToggle'); if (autoT) autoT.checked = isAutoSyncOn();
       openModal('dropboxSyncModal');
     }
 
@@ -7066,6 +7095,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try {
         const payload = await buildDropboxBackupPayload();
         await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+        markSyncDone(); updateBookSyncIcons(); updateSyncButton();
         await customAlert("Sauvegarde effectuée avec succès sur Dropbox !");
         closeModal('dropboxSyncModal');
       } catch (e) {
@@ -7077,12 +7107,14 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Garde-fou : tant que la première synchronisation (récupération depuis Dropbox)
     // n'est pas terminée, on n'envoie RIEN vers Dropbox. Sinon une appli encore vide
     // (nouvelle installation, stockage vidé...) pourrait écraser la vraie sauvegarde.
+    window.__dropboxDirty = (function(){ try { return localStorage.getItem('sinaread_sync_dirty') === '1'; } catch (e) { return false; } })();
     var dropboxSyncSettled = false;
     var dropboxSyncRunning = false;
     var dropboxBackupPending = false;
 
     function triggerDropboxAutoBackup() {
       if (!dropboxToken) return;
+      if (!isAutoSyncOn()) { markSyncDirty(true); updateBookSyncIcons(); if (typeof updateSyncButton === 'function') updateSyncButton(); return; }
       if (!dropboxSyncSettled) { dropboxBackupPending = true; window.__dropboxDirty = true; updateBookSyncIcons(); return; }
       window.__dropboxDirty = true; updateBookSyncIcons();
       if (dropboxAutoBackupTimeout) clearTimeout(dropboxAutoBackupTimeout);
@@ -7090,7 +7122,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         try {
           const payload = await buildDropboxBackupPayload();
           await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
-          window.__dropboxDirty = false; updateBookSyncIcons();
+          markSyncDone(); updateBookSyncIcons(); updateSyncButton();
         } catch (e) {
           if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); }
         }
@@ -7213,17 +7245,27 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return { merged: merged, addedBooks: addedBooks, remoteWon: remoteWon };
     }
 
-    async function autoSyncFromDropboxOnLoad() {
-      if (!dropboxToken || dropboxSyncRunning) return;
-      if (dropboxSyncSettled) {
+    // Mode de synchronisation : MANUEL par défaut (bouton « Synchroniser » sur l'accueil).
+    // Réglable dans la fenêtre Dropbox : « Synchroniser automatiquement au lancement ».
+    function isAutoSyncOn() { try { return localStorage.getItem('sinaread_auto_sync_launch') === '1'; } catch (e) { return false; } }
+    function markSyncDirty(v) { try { if (v) localStorage.setItem('sinaread_sync_dirty', '1'); else localStorage.removeItem('sinaread_sync_dirty'); } catch (e) {} window.__dropboxDirty = !!v; }
+    function markSyncDone() { try { localStorage.setItem('sinaread_last_sync_at', String(Date.now())); } catch (e) {} markSyncDirty(false); window.__lastSyncAt = Date.now(); }
+
+    async function autoSyncFromDropboxOnLoad(force) {
+      force = force === true;
+      if (!dropboxToken) return 'noauth';
+      if (dropboxSyncRunning) return 'busy';
+      if (!force && !isAutoSyncOn()) return 'manual';
+      if (!force && dropboxSyncSettled) {
         // Déjà synchronisée pendant cette session : on ne recommence que si l'appli revient au
         // premier plan depuis plus d'une minute et qu'aucun livre n'est ouvert (pour ne pas
         // perturber une lecture en cours).
         const rv = document.getElementById('reader-view');
         const reading = rv && rv.style.display === 'flex';
-        if (reading || Date.now() - (window.__lastSyncAt || 0) < 60000) return;
+        if (reading || Date.now() - (window.__lastSyncAt || 0) < 60000) return 'skipped';
       }
       dropboxSyncRunning = true;
+      let status = 'ok';
       try {
         showDropboxSyncIndicator('Synchronisation…');
         let data = null;
@@ -7258,8 +7300,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           hideDropboxSyncIndicator(300);
         }
         // Ce qui n'existe qu'ici (ou a été modifié hors-ligne) part maintenant vers Dropbox.
-        if (dropboxBackupPending || localTime > remoteTime) { dropboxBackupPending = false; triggerDropboxAutoBackup(); }
+        if (force) {
+          // Synchro manuelle : la version fusionnée (qui contient ta lecture hors-ligne) repart vers Dropbox tout de suite.
+          const payload = await buildDropboxBackupPayload();
+          await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+          dropboxBackupPending = false;
+          markSyncDone();
+        } else if (dropboxBackupPending || localTime > remoteTime) { dropboxBackupPending = false; triggerDropboxAutoBackup(); }
+        else markSyncDone();
       } catch (e) {
+        status = (e && e.message === 'AUTH_EXPIRED') ? 'auth' : 'error';
         // Hors-ligne, token expiré... : on ne touche à rien en local, et on réessaiera
         // dès que la connexion revient (voir plus bas).
         if (e && e.message === 'AUTH_EXPIRED') { dropboxToken = null; localStorage.removeItem('sinaread_dropbox_token'); }
@@ -7267,7 +7317,37 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       } finally {
         dropboxSyncRunning = false;
         updateBookSyncIcons();
+        if (typeof updateSyncButton === 'function') updateSyncButton();
       }
+      return status;
+    }
+
+    // Bouton « Synchroniser » de l'accueil.
+    async function syncNow() {
+      if (!dropboxToken) { openDropboxSyncModal(); return; }
+      if (navigator.onLine === false) { await customAlert("Pas de connexion : tes modifications restent sur cet appareil. Réessaie une fois en ligne."); return; }
+      const btn = document.getElementById('syncNowBtn');
+      if (btn) btn.classList.add('syncing');
+      const st = await autoSyncFromDropboxOnLoad(true);
+      if (btn) btn.classList.remove('syncing');
+      if (st === 'ok') { showDropboxSyncIndicator('Synchronisé'); hideDropboxSyncIndicator(1500); }
+      else if (st === 'busy') { await customAlert("Une synchronisation est déjà en cours."); }
+      else if (st === 'auth') { dropboxHandleAuthExpired(); }
+      else { await customAlert("Synchronisation impossible pour le moment (hors-ligne ?). Rien n'a été perdu, réessaie plus tard."); }
+      updateSyncButton();
+    }
+    function updateSyncButton() {
+      const btn = document.getElementById('syncNowBtn');
+      if (!btn) return;
+      if (!dropboxToken) { btn.dataset.state = 'off'; btn.title = 'Synchroniser (connecter Dropbox)'; return; }
+      const dirty = !!window.__dropboxDirty;
+      let last = 0; try { last = Number(localStorage.getItem('sinaread_last_sync_at')) || 0; } catch (e) {}
+      let txt = dirty ? 'Synchroniser — modifications non envoyées' : 'Synchroniser — à jour';
+      if (last) { const d = new Date(last); txt += ' (dernière : ' + d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) + ' ' + d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}) + ')'; }
+      btn.title = txt; btn.dataset.state = dirty ? 'pending' : 'ok';
+    }
+    function toggleAutoSyncLaunch(on) {
+      try { localStorage.setItem('sinaread_auto_sync_launch', on ? '1' : '0'); } catch (e) {}
     }
 
     // Réessaie la synchronisation dès que le réseau revient ou que l'appli repasse au premier plan.
@@ -7285,6 +7365,180 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // sans le repréciser à chaque fois — seul le point d'entrée le fixe.
     let dropboxBrowserMode = 'library';
 
+    /* ---- Couvertures dans la liste Dropbox + sélection multiple ---- */
+    const dropboxSelected = new Map();      // chemin → nom des fichiers cochés (mode « Ajouter un livre »)
+    let dropboxBrowseSession = 0;           // change à chaque dossier ouvert : annule les chargements en cours
+    const dropboxCoverQueue = [];
+    let dropboxCoverActive = 0;
+    const DROPBOX_COVER_CONCURRENCY = 2;
+    const DROPBOX_COVER_MAX_BYTES = 60 * 1024 * 1024;   // au-delà, on n'extrait pas la couverture (trop lourd)
+
+    function dropboxCoverCacheKey(entry) {
+      return 'dbxcover::' + entry.path_lower + '::' + (entry.content_hash || entry.rev || entry.size || '');
+    }
+
+    function dropboxPaintCover(coverEl, url) {
+      if (!coverEl || !url) return;
+      coverEl.style.backgroundImage = 'url("' + url + '")';
+      coverEl.classList.add('has-cover');
+      coverEl.innerHTML = '';
+    }
+
+    async function dropboxLoadCover(entry, coverEl, session) {
+      const key = dropboxCoverCacheKey(entry);
+      let url = null;
+      try { url = await idbGetBookFile(key); } catch (e) { url = null; }
+      if (url === null) {
+        if (entry.size && entry.size > DROPBOX_COVER_MAX_BYTES) return;
+        const buffer = await dropboxDownloadFile(entry.path_lower);
+        let cover = null;
+        try { cover = await extractCoverBase64(buffer, entry.name); } catch (e) { cover = null; }
+        url = cover || 'none';
+        try { await idbSetBookFile(key, url); } catch (e) { /* ignore */ }
+      }
+      if (session === dropboxBrowseSession && url && url !== 'none') dropboxPaintCover(coverEl, url);
+    }
+
+    function dropboxPumpCoverQueue() {
+      while (dropboxCoverActive < DROPBOX_COVER_CONCURRENCY && dropboxCoverQueue.length) {
+        const job = dropboxCoverQueue.shift();
+        if (job.session !== dropboxBrowseSession) continue;   // dossier quitté : on ignore
+        dropboxCoverActive++;
+        dropboxLoadCover(job.entry, job.coverEl, job.session)
+          .catch((e) => { if (e && e.message === 'AUTH_EXPIRED') dropboxCoverQueue.length = 0; })
+          .finally(() => { dropboxCoverActive--; dropboxPumpCoverQueue(); });
+      }
+    }
+
+    function dropboxBuildFileRow(entry, session, observer) {
+      const isOpenMode = dropboxBrowserMode === 'open';
+      const sizeTxt = entry.size ? (entry.size / 1024 / 1024).toFixed(1) + ' MB' : '';
+      const row = document.createElement('div');
+      row.className = 'dbx-row';
+      row.dataset.path = entry.path_lower;
+
+      const cover = document.createElement('div');
+      cover.className = 'dbx-cover';
+      cover.innerHTML = '<i class="fa-solid fa-book"></i>';
+      row.appendChild(cover);
+
+      const info = document.createElement('div');
+      info.className = 'dbx-info';
+      const title = document.createElement('strong');
+      title.textContent = entry.name.replace(/\.(epub|pdf)$/i, '');
+      const meta = document.createElement('span');
+      meta.textContent = (/\.pdf$/i.test(entry.name) ? 'PDF' : 'EPUB') + (sizeTxt ? ' · ' + sizeTxt : '');
+      info.appendChild(title); info.appendChild(meta);
+      row.appendChild(info);
+
+      if (isOpenMode) {
+        const btn = document.createElement('button');
+        btn.className = 'dbx-open-btn';
+        btn.textContent = 'Ouvrir';
+        btn.onclick = () => openDropboxBookDirect(entry.path_lower, entry.name);
+        row.appendChild(btn);
+      } else {
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.className = 'dbx-check';
+        chk.checked = dropboxSelected.has(entry.path_lower);
+        chk.onclick = (ev) => ev.stopPropagation();
+        chk.onchange = () => dropboxToggleSelected(entry.path_lower, entry.name, chk.checked, row);
+        row.appendChild(chk);
+        row.classList.toggle('selected', chk.checked);
+        row.onclick = () => { chk.checked = !chk.checked; chk.onchange(); };
+        row.dataset.name = entry.name;
+      }
+
+      // Couverture : chargée seulement quand la ligne devient visible (et 2 à la fois).
+      const enqueue = () => { dropboxCoverQueue.push({ entry: entry, coverEl: cover, session: session }); dropboxPumpCoverQueue(); };
+      if (observer) { row._enqueueCover = enqueue; observer.observe(row); } else { enqueue(); }
+      return row;
+    }
+
+    function dropboxToggleSelected(path, name, on, row) {
+      if (on) dropboxSelected.set(path, name); else dropboxSelected.delete(path);
+      if (row) row.classList.toggle('selected', on);
+      dropboxRenderSelectBar();
+    }
+
+    function dropboxVisibleFileRows() {
+      return Array.from(document.querySelectorAll('#dropboxFileList .dbx-row'));
+    }
+
+    function dropboxSelectAllToggle() {
+      const rows = dropboxVisibleFileRows();
+      const allOn = rows.length > 0 && rows.every(r => dropboxSelected.has(r.dataset.path));
+      rows.forEach((r) => {
+        const chk = r.querySelector('.dbx-check');
+        if (!chk) return;
+        chk.checked = !allOn;
+        dropboxToggleSelected(r.dataset.path, r.dataset.name, !allOn, r);
+      });
+    }
+
+    function dropboxRenderSelectBar(busyText) {
+      const bar = document.getElementById('dropboxSelectBar');
+      if (!bar) return;
+      const rows = dropboxVisibleFileRows();
+      if (dropboxBrowserMode === 'open' || rows.length === 0) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+      const n = dropboxSelected.size;
+      const allOn = rows.every(r => dropboxSelected.has(r.dataset.path));
+      bar.style.display = 'flex';
+      if (busyText) { bar.innerHTML = '<span style="font-size:0.85rem; opacity:0.8;">' + busyText.replace(/</g, '&lt;') + '</span>'; return; }
+      bar.innerHTML =
+        '<button class="dbx-bar-btn secondary" onclick="dropboxSelectAllToggle()">' + (allOn ? 'Tout désélectionner' : 'Tout sélectionner') + '</button>' +
+        '<button class="dbx-bar-btn primary" ' + (n ? '' : 'disabled') + ' onclick="dropboxImportSelected()">' + (n ? 'Importer (' + n + ')' : 'Importer') + '</button>';
+    }
+
+    // Import d'un livre Dropbox SANS fenêtre ni rafraîchissement (utilisé par l'import groupé).
+    async function dropboxImportOne(path, fileName) {
+      const buffer = await dropboxDownloadFile(path);
+      const base64Data = bufferToBase64(buffer);
+      if (libraryHydrationPromise) { try { await libraryHydrationPromise; } catch (e) {} }
+      const existingBook = libraryBooks.find(b => b.base64Data === base64Data);
+      if (existingBook) { existingBook.isInLibrary = true; saveAppData(); return 'duplicate'; }
+      const coverUrl = await extractCoverBase64(buffer, fileName);
+      const { author, synopsis } = await extractEpubMetadata(buffer, fileName);
+      const todayStr = new Date().toISOString().split('T')[0];
+      const newBook = {
+        id: 'book_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title: fileName.replace(/\.[^/.]+$/, ""),
+        base64Data: base64Data, coverUrl: coverUrl,
+        author: author || null, synopsis: synopsis || null,
+        progress: 0, isFavorite: false, showInRecents: true,
+        notes: [], bookNotes: [], bookmarks: [],
+        isInLibrary: true, readTime: todayStr, rawDate: todayStr, readingHistory: []
+      };
+      await idbSetBookFile(newBook.id, base64Data);
+      libraryBooks.unshift(newBook);
+      saveAppData();
+      return 'added';
+    }
+
+    async function dropboxImportSelected() {
+      const items = Array.from(dropboxSelected.entries());
+      if (items.length === 0) return;
+      const res = { added: 0, duplicate: 0, error: 0 };
+      for (let i = 0; i < items.length; i++) {
+        const [path, name] = items[i];
+        dropboxRenderSelectBar('Import ' + (i + 1) + '/' + items.length + ' : ' + name.replace(/\.[^/.]+$/, ''));
+        try {
+          const r = await dropboxImportOne(path, name);
+          res[r === 'added' ? 'added' : 'duplicate']++;
+        } catch (e) {
+          if (e && e.message === 'AUTH_EXPIRED') { closeModal('dropboxBrowserModal'); dropboxHandleAuthExpired(); return; }
+          res.error++;
+        }
+      }
+      dropboxSelected.clear();
+      closeModal('dropboxBrowserModal');
+      renderLibraryGrid();
+      renderDashboard();
+      updateStats();
+      await customAlert(importSummaryMessage(res, items.length));
+    }
+
     async function openDropboxBrowser(path, mode) {
       if (mode) dropboxBrowserMode = mode;
       if (!dropboxToken) {
@@ -7293,6 +7547,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         return;
       }
       dropboxCurrentPath = path || "";
+      const browseSession = ++dropboxBrowseSession;   // annule les couvertures du dossier précédent
+      dropboxCoverQueue.length = 0;
+      dropboxSelected.clear();
       openModal('dropboxBrowserModal');
 
       const listContainer = document.getElementById('dropboxFileList');
@@ -7301,6 +7558,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       listContainer.innerHTML = `<span class="empty-message">Chargement des fichiers Dropbox...</span>`;
       pathLabel.textContent = dropboxCurrentPath === "" ? "Racine" : dropboxCurrentPath;
       upBtn.style.display = dropboxCurrentPath === "" ? 'none' : 'inline-flex';
+      dropboxRenderSelectBar();
 
       try {
         const data = await dropboxApiCall('files/list_folder', { path: dropboxCurrentPath });
@@ -7309,6 +7567,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         if (entries.length === 0) {
           listContainer.innerHTML = '';
+          dropboxRenderSelectBar();
           return;
         }
 
@@ -7316,6 +7575,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           if (a['.tag'] === b['.tag']) return a.name.localeCompare(b.name);
           return a['.tag'] === 'folder' ? -1 : 1;
         });
+
+        const coverObserver = ('IntersectionObserver' in window) ? new IntersectionObserver((items) => {
+          items.forEach((it) => {
+            if (it.isIntersecting && it.target._enqueueCover) {
+              const fn = it.target._enqueueCover; it.target._enqueueCover = null;
+              coverObserver.unobserve(it.target); fn();
+            }
+          });
+        }, { root: listContainer, rootMargin: '120px' }) : null;
 
         entries.forEach(entry => {
           if (entry['.tag'] === 'folder') {
@@ -7326,22 +7594,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
               </div>
             `);
           } else if (/\.(epub|pdf)$/i.test(entry.name)) {
-            const sizeKb = entry.size ? (entry.size / 1024 / 1024).toFixed(1) + ' MB' : '';
-            const isOpenMode = dropboxBrowserMode === 'open';
-            const actionCall = isOpenMode
-              ? `openDropboxBookDirect('${entry.path_lower.replace(/'/g, "\\'")}', '${entry.name.replace(/'/g, "\\'")}')`
-              : `importDropboxBook('${entry.path_lower.replace(/'/g, "\\'")}', '${entry.name.replace(/'/g, "\\'")}')`;
-            listContainer.insertAdjacentHTML('beforeend', `
-              <div style="display:flex; align-items:center; justify-content:space-between; padding:10px; background:rgba(0,0,0,0.03); border-radius:6px;">
-                <div>
-                  <strong><i class="fa-solid fa-file-lines" style="color:#0061fe;"></i> ${entry.name}</strong>
-                  <span style="font-size:0.75rem; opacity:0.6; display:block;">${sizeKb}</span>
-                </div>
-                <button onclick="${actionCall}" style="padding:6px 12px; background:var(--primary-color); color:white; border:none; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.8rem;">${isOpenMode ? 'Ouvrir' : 'Importer'}</button>
-              </div>
-            `);
+            listContainer.appendChild(dropboxBuildFileRow(entry, browseSession, coverObserver));
           }
         });
+
+        dropboxRenderSelectBar();
 
         if (listContainer.innerHTML === '') {
           listContainer.innerHTML = '';
@@ -8302,11 +8559,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (wasPrimary) closeReader();
     }
 
-    function handleLocalBookFileImport(file, addDirectlyToLibrary) {
-      if (!file) return;
-
+    // batch = true : import d'un lot de fichiers (aucune fenêtre ni rafraîchissement par
+    // fichier : l'appelant affiche un seul récapitulatif à la fin). Renvoie une promesse
+    // qui vaut 'added', 'duplicate' ou 'error'. Les appels existants (2 arguments) se
+    // comportent exactement comme avant.
+    function handleLocalBookFileImport(file, addDirectlyToLibrary, batch) {
+      if (!file) return Promise.resolve('none');
+      return new Promise((resolveImport) => {
       const reader = new FileReader();
-      reader.onload = async function(event) {
+      const doImport = async function(event) {
         const origBuffer = event.target.result;
         // PDF avec texte → converti en EPUB (lecture par défaut) ; le PDF
         // d'origine est gardé à part (voir openPdfViewer). PDF sans texte
@@ -8343,13 +8604,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           if (addDirectlyToLibrary) {
             existingBook.isInLibrary = true;
             saveAppData();
-            renderLibraryGrid();
-            renderDashboard();
-            updateStats();
-            await customAlert("Ce livre est déjà dans votre bibliothèque.");
+            if (!batch) {
+              renderLibraryGrid();
+              renderDashboard();
+              updateStats();
+              await customAlert("Ce livre est déjà dans votre bibliothèque.");
+            }
           } else {
             openBookReader(existingBook);
           }
+          resolveImport('duplicate');
           return;
         }
 
@@ -8358,7 +8622,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const todayStr = new Date().toISOString().split('T')[0];
 
         const newBook = {
-          id: 'book_' + Date.now(),
+          id: 'book_' + Date.now() + (batch ? '_' + Math.random().toString(36).slice(2, 6) : ''),
           title: file.name.replace(/\.[^/.]+$/, ""),
           base64Data: base64Data,
           coverUrl: coverUrl,
@@ -8385,7 +8649,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         libraryBooks.unshift(newBook);
         saveAppData();
 
-        if (addDirectlyToLibrary) {
+        if (batch) {
+          /* rafraîchissement fait une seule fois par l'appelant */
+        } else if (addDirectlyToLibrary) {
           renderLibraryGrid();
           renderDashboard();
           updateStats();
@@ -8393,7 +8659,38 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           openBookReader(newBook);
         }
       };
+      reader.onload = (event) => {
+        doImport(event).then(() => resolveImport('added')).catch((err) => { console.warn('Import impossible :', err); resolveImport('error'); });
+      };
+      reader.onerror = () => resolveImport('error');
       reader.readAsArrayBuffer(file);
+      });
+    }
+
+    // Import de plusieurs fichiers d'un coup (sélection multiple) : un à un, avec la
+    // progression, puis un seul récapitulatif.
+    function importSummaryMessage(res, total) {
+      const parts = [];
+      if (res.added) parts.push(res.added + (res.added > 1 ? ' livres ajoutés' : ' livre ajouté'));
+      if (res.duplicate) parts.push(res.duplicate + (res.duplicate > 1 ? ' déjà présents' : ' déjà présent'));
+      if (res.error) parts.push(res.error + (res.error > 1 ? ' en erreur' : ' en erreur'));
+      return (parts.join(', ') || 'Aucun livre importé') + ' (sur ' + total + ').';
+    }
+    async function importLocalBooksBatch(files) {
+      files = (files || []).filter(f => /\.(epub|pdf)$/i.test(f.name));
+      if (files.length === 0) return;
+      if (files.length === 1) { handleLocalBookFileImport(files[0], true); return; }
+      const res = { added: 0, duplicate: 0, error: 0 };
+      for (let i = 0; i < files.length; i++) {
+        pdfToast('Import ' + (i + 1) + '/' + files.length + ' : ' + files[i].name.replace(/\.[^/.]+$/, ''));
+        const r = await handleLocalBookFileImport(files[i], true, true);
+        res[r === 'added' ? 'added' : (r === 'duplicate' ? 'duplicate' : 'error')]++;
+      }
+      pdfToast('');
+      renderLibraryGrid();
+      renderDashboard();
+      updateStats();
+      await customAlert(importSummaryMessage(res, files.length));
     }
 
     // Réattache un fichier local (EPUB/PDF) à un livre EXISTANT dont le
@@ -8489,9 +8786,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     bindHomeFileUploaderListener();
 
     document.getElementById('libraryFileUploader').addEventListener('change', function(e) {
-      const file = e.target.files[0];
-      handleLocalBookFileImport(file, true);
+      const files = Array.from(e.target.files || []);
       e.target.value = '';
+      importLocalBooksBatch(files);
     });
 
 
@@ -9351,6 +9648,34 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       `;
     }
 
+    /* Cache PERSISTANT des couleurs calculées à partir des couvertures (cartes « Continuer »,
+       vignettes de collections). Sans lui, si une couverture n'est pas disponible au moment
+       de l'affichage (hors-ligne, bibliothèque pas encore rechargée...), le bloc retombait sur
+       le gris. Désormais la dernière couleur connue est réutilisée immédiatement. Le cache est
+       dans localStorage (clé sinaread_color_cache), donc aussi recopié dans l'instantané IndexedDB. */
+    var __colorCache = null;
+    function colorCacheLoad() {
+      if (__colorCache) return __colorCache;
+      try { __colorCache = JSON.parse(localStorage.getItem('sinaread_color_cache') || '{}') || {}; } catch (e) { __colorCache = {}; }
+      return __colorCache;
+    }
+    function colorCacheGet(key) { return colorCacheLoad()[key] || null; }
+    function colorCacheDelete(key) { const c = colorCacheLoad(); if (c[key]) { delete c[key]; colorCacheFlushSoon(); } }
+    function colorCacheSet(key, val) {
+      if (!key || !val) return;
+      const c = colorCacheLoad();
+      if (JSON.stringify(c[key]) === JSON.stringify(val)) return;
+      c[key] = val;
+      colorCacheFlushSoon();
+    }
+    function colorCacheFlushSoon() {
+      clearTimeout(window.__colorCacheTimer);
+      window.__colorCacheTimer = setTimeout(() => {
+        lsSafeSet('sinaread_color_cache', JSON.stringify(colorCacheLoad()));
+        try { scheduleStateSnapshot(); } catch (e) { /* ignore */ }
+      }, 600);
+    }
+
     /* Extraction de la couleur dominante d'une couverture, pour teinter le dégradé de la carte "Continuer" */
     function getDominantColor(imgUrl) {
       return new Promise((resolve) => {
@@ -9460,16 +9785,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     /* Carte "Continuer" : dégradé façon Apple Books aux VRAIES couleurs
        d'accentuation de la couverture (de la teinte lumineuse vers une
        version plus profonde, avec la 2e couleur de la couverture en reflet). */
-    async function applyCardGradient(book) {
-      const el = document.getElementById(`ccard_${book.id}`);
-      if (!el) return;
-      const acc = await getCoverAccents(book.coverUrl);
-      const target = document.getElementById(`ccard_${book.id}`);
-      if (!target) return;
-      if (!acc || !acc.c1) {
-        target.style.background = `linear-gradient(135deg, #6b6b6b 0%, #1a1a1a 100%)`;
-        return;
-      }
+    function paintCardGradient(target, acc) {
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
       const hsl = (h, s, l) => `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
       const c1 = acc.c1;
@@ -9485,6 +9801,23 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         bg = `radial-gradient(130% 150% at 100% 100%, ${hsl(c2.h, s2, clamp(c2.l, 0.30, 0.46))} 0%, transparent 62%), ` + bg;
       }
       target.style.background = bg;
+    }
+
+    async function applyCardGradient(book) {
+      const el = document.getElementById(`ccard_${book.id}`);
+      if (!el) return;
+      // Dernière couleur connue de ce livre : appliquée tout de suite (pas de flash gris).
+      const cached = colorCacheGet('acc:' + book.id);
+      if (cached && cached.c1) paintCardGradient(el, cached);
+      const acc = await getCoverAccents(book.coverUrl);
+      const target = document.getElementById(`ccard_${book.id}`);
+      if (!target) return;
+      if (!acc || !acc.c1) {
+        if (!(cached && cached.c1)) target.style.background = `linear-gradient(135deg, #6b6b6b 0%, #1a1a1a 100%)`;
+        return;
+      }
+      colorCacheSet('acc:' + book.id, acc);
+      paintCardGradient(target, acc);
     }
 
     /* Couleur moyenne d'une collection : moyenne des couleurs dominantes de
@@ -9509,20 +9842,28 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
        principe de dégradé que applyCardGradient (135°, d'une teinte à 85% de
        luminosité vers la même teinte à 22%), mais calculé à partir de la
        couleur moyenne de la collection plutôt que d'un seul livre. */
-    async function applyCollectionTileGradient(col) {
-      const el = document.getElementById(`coltile_${col.id}`);
-      if (!el) return;
-      const color = await getCollectionAverageColor(col.bookIds);
-      const target = document.getElementById(`coltile_${col.id}`);
-      if (!target) return;
-      if (!color) {
-        target.style.background = `linear-gradient(135deg, #6b6b6b 0%, #1a1a1a 100%)`;
-        return;
-      }
+    function paintCollectionGradient(target, color) {
       const dark = (v, f) => Math.max(0, Math.round(v * f));
       const c1 = `rgb(${dark(color.r,0.85)}, ${dark(color.g,0.85)}, ${dark(color.b,0.85)})`;
       const c2 = `rgb(${dark(color.r,0.22)}, ${dark(color.g,0.22)}, ${dark(color.b,0.22)})`;
       target.style.background = `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`;
+    }
+
+    async function applyCollectionTileGradient(col) {
+      const el = document.getElementById(`coltile_${col.id}`);
+      if (!el) return;
+      const gray = `linear-gradient(135deg, #6b6b6b 0%, #1a1a1a 100%)`;
+      // Collection vide : gris, et on oublie l'ancienne couleur.
+      if (!col.bookIds || col.bookIds.length === 0) { colorCacheDelete('col:' + col.id); el.style.background = gray; return; }
+      // Dernière couleur connue de cette collection : appliquée tout de suite.
+      const cached = colorCacheGet('col:' + col.id);
+      if (cached) paintCollectionGradient(el, cached);
+      const color = await getCollectionAverageColor(col.bookIds);
+      const target = document.getElementById(`coltile_${col.id}`);
+      if (!target) return;
+      if (!color) { if (!cached) target.style.background = gray; return; }
+      colorCacheSet('col:' + col.id, color);
+      paintCollectionGradient(target, color);
     }
 
     /* ---- Collections ---- */
@@ -10108,6 +10449,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     //   off = Dropbox non connecté (nuage masqué).
     function bookSyncState() {
       if (!dropboxToken) return 'off';
+      if (!isAutoSyncOn()) return window.__dropboxDirty ? 'pending' : 'ok';
       return (dropboxSyncSettled && !window.__dropboxDirty) ? 'ok' : 'pending';
     }
     function bookSyncIconSvg(state) {
@@ -10481,7 +10823,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         // navigation interne au livre.
         renditionInstance.on('linkClicked', (href) => {
           try {
-            renditionInstance.display(href);
+            sinaJumpDisplay(href);
           } catch (err) {}
         });
 
@@ -12180,7 +12522,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             const href = anchor.getAttribute('href') || '';
             if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href)) return; // lien externe (http:, mailto:, tel:...) : comportement natif
             e.preventDefault();
-            try { renditionInstance.display(href); } catch (err) {}
+            try {
+              if (sinaIsFootnoteLink(anchor)) {
+                // Note de bas de page : bulle sur la page actuelle (pas de saut).
+                e.stopPropagation(); e.stopImmediatePropagation();
+                sinaTriggerFootnote(anchor, contents);
+                return;
+              }
+            } catch (err) { /* ignore */ }
+            try { sinaJumpDisplay(href); } catch (err) {}
           }, true);
         }
         if (!doc.__mouseSelGuardBound) {
@@ -12281,6 +12631,14 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             lastTapActionAt = now;
 
             if (pageDragState.justDragged) { __dbg('tap ignoré : juste après un tiré'); return; }
+
+            try {
+              if (target && target.closest) {
+                if (target.closest('[data-fn-bubble]')) return;
+                const fnA = target.closest('a[href]');
+                if (fnA && sinaIsFootnoteLink(fnA)) { sinaTriggerFootnote(fnA, contents); return; }
+              }
+            } catch (err) { /* ignore */ }
 
             const sel = contents.window.getSelection();
             const hasSelection = sel && sel.toString().length > 0;
@@ -12632,7 +12990,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     function goToChapter(href) {
       if (renditionInstance) {
-        renditionInstance.display(href);
+        sinaJumpDisplay(href);
         toggleTocPanel();
       }
     }
@@ -14611,9 +14969,341 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return [].concat(...results);
     }
 
+    // =====================================================================
+    // NOTES DE BAS DE PAGE EN BULLE + BOUTON « RETOUR À MA LECTURE »
+    // ---------------------------------------------------------------------
+    // 1) Un tap sur un numéro d'appel de note (le petit chiffre en exposant)
+    //    ouvre une bulle SUR LA PAGE ACTUELLE avec le texte de la note,
+    //    au lieu d'ouvrir la page où la note est écrite. La bulle reprend la
+    //    couleur des bulles de notes ; on peut la changer (pastilles) et le
+    //    choix est mémorisé. Un bouton « Voir la note » permet quand même
+    //    d'aller à la page de la note.
+    // 2) Dès qu'on SAUTE ailleurs dans le livre (recherche, sommaire,
+    //    lien interne, note de bas de page, marque-page, surlignage, liste
+    //    des notes), la position de lecture d'origine est mémorisée et un
+    //    bouton « Retour à ma lecture » apparaît pour y revenir d'un tap.
+    // =====================================================================
+    let sinaReadingAnchor = null;
+    let sinaReturnBtnEl = null;
+    const SINA_FN_COLOR_KEY = 'sinaFootnoteBubbleColor';
+    const SINA_FN_SWATCHES = ['#fff59d', '#ffcdd2', '#c8e6c9', '#bbdefb', '#e1bee7'];
+
+    function sinaEscHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function sinaGetCurrentCfi() {
+      try {
+        const loc = renditionInstance && renditionInstance.currentLocation && renditionInstance.currentLocation();
+        if (loc && loc.start && loc.start.cfi) return loc.start.cfi;
+      } catch (e) { /* ignore */ }
+      return (currentOpenedBook && currentOpenedBook.lastCfi) || null;
+    }
+
+    function sinaEnsureReturnBtn() {
+      if (sinaReturnBtnEl && document.body.contains(sinaReturnBtnEl)) return sinaReturnBtnEl;
+      const rv = document.getElementById('reader-view');
+      if (!rv) return null;
+      if (!document.getElementById('sinaReturnBtnStyle')) {
+        const st = document.createElement('style');
+        st.id = 'sinaReturnBtnStyle';
+        st.textContent =
+          '#sinaReturnBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:70;display:none;align-items:stretch;background:var(--card-bg);color:var(--text-color);border:1px solid color-mix(in srgb, var(--text-color) 14%, transparent);border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,0.25);overflow:hidden;font-size:0.9rem;max-width:92vw;}' +
+          '#sinaReturnBtn.show{display:flex;}' +
+          '#sinaReturnBtn button{background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:10px 14px;display:flex;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent;}' +
+          '#sinaReturnBtn .sina-return-close{border-left:1px solid color-mix(in srgb, var(--text-color) 18%, transparent);padding:10px 13px;font-size:1.05rem;line-height:1;}';
+        document.head.appendChild(st);
+      }
+      const wrap = document.createElement('div');
+      wrap.id = 'sinaReturnBtn';
+      wrap.innerHTML =
+        '<button type="button" class="sina-return-main" title="Revenir là où tu lisais"><i class="fa-solid fa-arrow-rotate-left"></i><span>Retour à ma lecture</span></button>' +
+        '<button type="button" class="sina-return-close" aria-label="Masquer" title="Masquer">&times;</button>';
+      ['click', 'mousedown', 'touchstart', 'pointerdown'].forEach((evt) => wrap.addEventListener(evt, (e) => e.stopPropagation()));
+      wrap.querySelector('.sina-return-main').addEventListener('click', (e) => { e.stopPropagation(); sinaReturnToReading(); });
+      wrap.querySelector('.sina-return-close').addEventListener('click', (e) => { e.stopPropagation(); sinaClearReadingAnchor(); });
+      rv.appendChild(wrap);
+      sinaReturnBtnEl = wrap;
+      return wrap;
+    }
+
+    function sinaUpdateReturnBtn() {
+      const el = sinaEnsureReturnBtn();
+      if (!el) return;
+      const ok = !!(sinaReadingAnchor && currentOpenedBook && sinaReadingAnchor.bookId === currentOpenedBook.id);
+      el.classList.toggle('show', ok);
+    }
+
+    function sinaMarkReadingAnchor() {
+      if (sinaReadingAnchor) return; // on garde la TOUTE première position de lecture
+      const cfi = sinaGetCurrentCfi();
+      if (!cfi) return;
+      sinaReadingAnchor = { cfi: cfi, bookId: currentOpenedBook ? currentOpenedBook.id : null };
+      sinaUpdateReturnBtn();
+    }
+
+    function sinaClearReadingAnchor() {
+      sinaReadingAnchor = null;
+      try { sinaUpdateReturnBtn(); } catch (e) { /* ignore */ }
+    }
+
+    function sinaReturnToReading() {
+      const a = sinaReadingAnchor;
+      sinaClearReadingAnchor();
+      try { closeOpenNoteBubble(); } catch (e) { /* ignore */ }
+      if (a && renditionInstance) { try { renditionInstance.display(a.cfi); } catch (e) { /* ignore */ } }
+    }
+
+    // Remplace renditionInstance.display() pour tous les « sauts » dans le livre.
+    function sinaJumpDisplay(target) {
+      if (!renditionInstance) return;
+      try { sinaMarkReadingAnchor(); } catch (e) { /* ignore */ }
+      try { closeOpenNoteBubble(); } catch (e) { /* ignore */ }
+      return renditionInstance.display(target);
+    }
+
+    // ----- Notes de bas de page -----
+    function sinaFnBubbleColor() {
+      try {
+        const c = localStorage.getItem(SINA_FN_COLOR_KEY);
+        if (c && /^#[0-9a-f]{6}$/i.test(c)) return c;
+      } catch (e) { /* ignore */ }
+      return (typeof selectedNoteBubbleColor === 'string' && /^#[0-9a-f]{6}$/i.test(selectedNoteBubbleColor)) ? selectedNoteBubbleColor : DEFAULT_NOTE_BUBBLE_COLOR;
+    }
+
+    function sinaIsFootnoteLink(a) {
+      try {
+        if (!a || !a.getAttribute) return false;
+        const href = a.getAttribute('href') || '';
+        if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.indexOf('#') < 0) return false;
+        const et = (a.getAttribute('epub:type') || '') + ' ' + (a.getAttribute('role') || '');
+        if (/backlink|doc-backlink/i.test(et)) return false;
+        if (/noteref|doc-noteref/i.test(et)) return true;
+        const txt = (a.textContent || '').trim();
+        if (!txt || txt.length > 6) return false;
+        if (!/^[\[\(]?\s*(\d{1,4}|[*†‡§¶])\s*[\]\)]?$/.test(txt)) return false;
+        // Les numéros qui sont DANS la zone des notes (retour vers le texte) restent de vrais liens.
+        if (a.closest && a.closest('aside, [epub\\:type~="footnote"], [epub\\:type~="endnote"], [epub\\:type~="rearnote"], [role="doc-footnote"], [role="doc-endnote"]')) return false;
+        let sup = !!(a.closest && a.closest('sup, sub')) || !!a.querySelector('sup, sub');
+        if (!sup) {
+          try {
+            const va = a.ownerDocument.defaultView.getComputedStyle(a).verticalAlign || '';
+            sup = /super|top/i.test(va) || (/^[\d.]+(px|em|%)$/.test(va) && parseFloat(va) > 0);
+          } catch (e) { /* ignore */ }
+        }
+        const cls = ((a.getAttribute('class') || '') + ' ' + (a.getAttribute('id') || '')).toLowerCase();
+        return sup || /noteref|footnote|fnref|note-ref|\bfn\d|\bnote\d|ref\d/.test(cls);
+      } catch (e) { return false; }
+    }
+
+    function sinaResolveNoteHref(href, contents) {
+      const hashIdx = href.indexOf('#');
+      const file = hashIdx >= 0 ? href.slice(0, hashIdx) : href;
+      let hash = hashIdx >= 0 ? href.slice(hashIdx + 1) : '';
+      try { hash = decodeURIComponent(hash); } catch (e) { /* ignore */ }
+      const secIdx = contents && contents.sectionIndex;
+      const curSec = (typeof secIdx === 'number' && currentBookInstance) ? currentBookInstance.spine.get(secIdx) : null;
+      let path = '';
+      if (!file) {
+        path = curSec ? curSec.href : '';
+      } else {
+        try {
+          path = new URL(file, 'http://x/' + (curSec ? curSec.href : '')).pathname.replace(/^\//, '');
+          path = decodeURIComponent(path);
+        } catch (e) { path = file; }
+      }
+      let section = path ? currentBookInstance.spine.get(path) : null;
+      if (!section && file) {
+        const base = file.split('/').pop();
+        (currentBookInstance.spine.spineItems || []).some((it) => {
+          if (it && it.href && (it.href === base || it.href.endsWith('/' + base))) { section = it; return true; }
+          return false;
+        });
+      }
+      return { path: section ? section.href : path, hash: hash, section: section };
+    }
+
+    function sinaCleanNote(box, markerText) {
+      const out = [];
+      const walk = (n) => {
+        if (n.nodeType === 3) { out.push(sinaEscHtml(n.nodeValue)); return; }
+        if (n.nodeType !== 1) return;
+        const t = (n.localName || '').toLowerCase();
+        if (/^(script|style|img|svg|audio|video|nav|button|input)$/.test(t)) return;
+        const et = (n.getAttribute('epub:type') || '') + ' ' + (n.getAttribute('role') || '');
+        if (/backlink|doc-backlink/i.test(et)) return;
+        if (t === 'a') {
+          const txt = (n.textContent || '').trim();
+          const hr = n.getAttribute('href') || '';
+          if (hr.indexOf('#') >= 0 && (/^[\[\(]?\s*(\d{1,4}|[*†‡§¶^↑↩↵⏎←])\s*[\]\)]?\.?$/.test(txt) || /^(retour|back)$/i.test(txt))) return;
+        }
+        if (t === 'br') { out.push('<br>'); return; }
+        if (/^(i|em|b|strong|sup|sub|u)$/.test(t)) {
+          out.push('<' + t + '>'); n.childNodes.forEach(walk); out.push('</' + t + '>'); return;
+        }
+        const isBlock = /^(p|div|li|dd|dt|blockquote|section|aside|h[1-6]|tr|ul|ol)$/.test(t);
+        if (isBlock && out.length && !/<br>$/.test(out[out.length - 1])) out.push('<br>');
+        n.childNodes.forEach(walk);
+        if (isBlock) out.push('<br>');
+      };
+      walk(box);
+      let html = out.join('').replace(/(\s*<br>\s*){2,}/g, '<br>').replace(/^(\s|<br>)+|(\s|<br>)+$/g, '');
+      // Retire le numéro d'appel en tête de note (« 3 », « [3] », « 3. »), seulement s'il correspond au numéro tapé.
+      const label = (markerText || '').replace(/[\[\]\(\)\s]/g, '');
+      if (label) {
+        const esc = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        html = html.replace(new RegExp('^\\s*[\\[\\(]?\\s*' + esc + '\\s*[\\]\\)]?\\s*[.:)\\-–—]?\\s*'), '');
+      }
+      let text = html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+      if (text.length > 1200) { text = text.slice(0, 1200) + '…'; html = sinaEscHtml(text); }
+      return { html: html, text: text };
+    }
+
+    function sinaExtractNoteHtml(el, markerText) {
+      const BLOCK = 'aside,li,dd,p,div,blockquote,section,td';
+      let box = el;
+      const tag = (el.localName || '').toLowerCase();
+      if (/^(a|sup|sub|span|em|i|b|strong|small)$/.test(tag)) box = (el.closest && el.closest(BLOCK)) || el.parentNode || el;
+      let res = sinaCleanNote(box, markerText);
+      let sib = box.nextElementSibling;
+      let guard = 0;
+      while (!res.text && sib && guard++ < 3) { res = sinaCleanNote(sib, markerText); sib = sib.nextElementSibling; }
+      return res.text ? res.html : null;
+    }
+
+    async function sinaFetchNoteHtml(ref, contents, markerText) {
+      if (!ref || !ref.section || !ref.hash || !currentBookInstance) return null;
+      let doc = null;
+      if (contents && contents.sectionIndex === ref.section.index && contents.document) doc = contents.document;
+      else doc = await currentBookInstance.load(ref.section.url);
+      if (!doc) return null;
+      let el = null;
+      try { el = doc.getElementById(ref.hash); } catch (e) { /* ignore */ }
+      if (!el) {
+        const q = ref.hash.replace(/["\\]/g, '\\$&');
+        try { el = doc.querySelector('[id="' + q + '"]') || doc.querySelector('[name="' + q + '"]'); } catch (e) { /* ignore */ }
+      }
+      if (!el) return null;
+      return sinaExtractNoteHtml(el, markerText);
+    }
+
+    function sinaBindTap(el, fn) {
+      let last = 0;
+      el.addEventListener('touchend', (e) => { last = Date.now(); e.preventDefault(); e.stopPropagation(); fn(e); }, { passive: false });
+      el.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (Date.now() - last < 600) return; fn(e); });
+    }
+
+    function sinaShowFootnoteBubble(contents, anchorEl, ref, html) {
+      const doc = contents.document;
+      if (!doc || !doc.body) return;
+      closeOpenNoteBubble();
+      const win = contents.window || doc.defaultView;
+      let color = sinaFnBubbleColor();
+      const bubble = doc.createElement('div');
+      bubble.setAttribute('data-note-bubble', 'footnote');
+      bubble.setAttribute('data-fn-bubble', '1');
+      bubble.className = 'sinaread-note-bubble';
+      bubble.__fnAnchor = anchorEl;
+      const applyColor = (c) => {
+        bubble.style.setProperty('--note-bubble-bg', c);
+        bubble.style.setProperty('--note-bubble-text', getReaderContrastColor(c));
+      };
+      applyColor(color);
+      bubble.style.visibility = 'hidden';
+      const dots = SINA_FN_SWATCHES.map((c) =>
+        '<span data-fn-color="' + c + '" style="display:inline-block;width:18px;height:18px;border-radius:50%;background:' + c + ';border:1.5px solid rgba(0,0,0,0.35);cursor:pointer;flex:0 0 auto;"></span>'
+      ).join('');
+      bubble.innerHTML =
+        '<div class="sinaread-note-bubble-content" style="max-height:36vh;overflow:auto;-webkit-overflow-scrolling:touch;">' + html + '</div>' +
+        '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px;padding-top:7px;border-top:1px solid rgba(0,0,0,0.14);font-size:0.74rem;">' +
+          dots +
+          '<span title="Autre couleur" style="position:relative;display:inline-block;width:18px;height:18px;border-radius:50%;overflow:hidden;flex:0 0 auto;border:1.5px solid rgba(0,0,0,0.35);background:conic-gradient(red,yellow,lime,aqua,blue,magenta,red);">' +
+            '<input type="color" data-fn-custom="1" value="' + color + '" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;border:none;padding:0;margin:0;-webkit-appearance:none;appearance:none;">' +
+          '</span>' +
+          '<span style="flex:1 1 auto;"></span>' +
+          '<span data-fn-go="1" style="cursor:pointer;text-decoration:underline;font-weight:600;white-space:nowrap;">Voir la note ›</span>' +
+        '</div>';
+      ['click', 'mousedown', 'touchstart'].forEach((evt) => bubble.addEventListener(evt, (e) => e.stopPropagation()));
+
+      bubble.querySelectorAll('[data-fn-color]').forEach((d) => {
+        sinaBindTap(d, () => {
+          color = d.getAttribute('data-fn-color');
+          applyColor(color);
+          const ci = bubble.querySelector('[data-fn-custom]'); if (ci) ci.value = color;
+          try { localStorage.setItem(SINA_FN_COLOR_KEY, color); } catch (e) { /* ignore */ }
+        });
+      });
+      const custom = bubble.querySelector('[data-fn-custom]');
+      if (custom) {
+        custom.addEventListener('input', () => {
+          color = custom.value;
+          applyColor(color);
+          try { localStorage.setItem(SINA_FN_COLOR_KEY, color); } catch (e) { /* ignore */ }
+        });
+      }
+      const goBtn = bubble.querySelector('[data-fn-go]');
+      if (goBtn) {
+        sinaBindTap(goBtn, () => {
+          sinaJumpDisplay(ref.path + (ref.hash ? '#' + ref.hash : ''));
+        });
+      }
+
+      doc.body.appendChild(bubble);
+
+      const gap = 10;
+      const mr = anchorEl.getBoundingClientRect();
+      const br = bubble.getBoundingClientRect();
+      const sx = win ? (win.scrollX || win.pageXOffset || 0) : 0;
+      const sy = win ? (win.scrollY || win.pageYOffset || 0) : 0;
+      let minX = 6, maxX = (win ? win.innerWidth : 320) - 6, minY = 0, maxY = win ? win.innerHeight : 480;
+      try { // reste dans la zone réellement visible (page actuelle)
+        const vr = document.getElementById('epub-viewer').getBoundingClientRect();
+        const fr = win.frameElement.getBoundingClientRect();
+        minX = Math.max(minX, vr.left - fr.left + 8); maxX = Math.min(maxX, vr.right - fr.left - 8);
+        minY = Math.max(minY, vr.top - fr.top); maxY = Math.min(maxY, vr.bottom - fr.top);
+      } catch (e) { /* ignore */ }
+      const cx = mr.left + mr.width / 2;
+      let left = cx - br.width / 2;
+      left = Math.max(minX, Math.min(left, maxX - br.width));
+      const placeBelow = (mr.top - br.height - gap) < minY && (maxY - mr.bottom) > (mr.top - minY);
+      bubble.classList.add(placeBelow ? 'bubble-below' : 'bubble-above');
+      bubble.style.left = Math.max(0, left + sx) + 'px';
+      bubble.style.top = placeBelow ? (mr.bottom + sy + gap) + 'px' : Math.max(0, mr.top + sy - br.height - gap) + 'px';
+      bubble.style.setProperty('--note-bubble-tail-left', Math.max(14, Math.min(br.width - 14, cx - left)) + 'px');
+      bubble.style.visibility = 'visible';
+    }
+
+    // Un seul déclenchement par geste, que le toucher ou le clic arrive en premier.
+    function sinaTriggerFootnote(anchor, contents) {
+      const now = Date.now();
+      if (anchor.__fnAt && now - anchor.__fnAt < 500) return;
+      anchor.__fnAt = now;
+      sinaOpenFootnoteBubble(anchor, contents);
+    }
+
+    async function sinaOpenFootnoteBubble(anchor, contents) {
+      const doc = contents && contents.document;
+      if (!doc) return;
+      const already = doc.querySelector('[data-fn-bubble]');
+      if (already && already.__fnAnchor === anchor) { closeOpenNoteBubble(); return; } // 2e tap = referme
+      const href = anchor.getAttribute('href') || '';
+      const markerText = (anchor.textContent || '').trim();
+      let ref = null, html = null;
+      try {
+        ref = sinaResolveNoteHref(href, contents);
+        html = await sinaFetchNoteHtml(ref, contents, markerText);
+      } catch (err) { html = null; }
+      if (html && ref) {
+        sinaShowFootnoteBubble(contents, anchor, ref, html);
+      } else {
+        // Note introuvable : on retombe sur l'ancien comportement (aller à la page de la note).
+        sinaJumpDisplay(href);
+      }
+    }
+
     function goToSearchResult(cfi) {
       closeModal('bookSearchModal');
-      if (renditionInstance && cfi) renditionInstance.display(cfi);
+      if (renditionInstance && cfi) sinaJumpDisplay(cfi);
     }
 
     // Affiche les résultats d'une recherche dans tout le livre (occurrences
@@ -14799,6 +15489,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
 
     function closeReader() {
+      try { sinaClearReadingAnchor(); } catch (e) {}
       try { toggleInkMode(false); } catch (e) {}
       if (goalCheckIntervalId) { clearInterval(goalCheckIntervalId); goalCheckIntervalId = null; }
       if (currentOpenedBook) {
@@ -15296,7 +15987,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         renditionInstance.on('linkClicked', (href) => {
           try {
-            renditionInstance.display(href);
+            sinaJumpDisplay(href);
           } catch (err) {}
         });
       }
@@ -16707,7 +17398,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // "se figeait" et qu'appuyer sur l'écran pour faire réapparaître le
       // menu hamburger ne faisait plus rien.
       hideReaderHudTopBottom();
-      renditionInstance.display(cfi);
+      sinaJumpDisplay(cfi);
       if (noteId) waitForNoteMarkerAndOpenBubble(noteId);
     }
 
@@ -16924,7 +17615,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function goToCurrentBookmark(cfi) {
       if (!cfi || !renditionInstance) return;
       toggleBookmarksHighlightsPanel();
-      renditionInstance.display(cfi);
+      sinaJumpDisplay(cfi);
     }
 
     function deleteCurrentBookmarkAt(index) {
@@ -16942,7 +17633,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function goToCurrentHighlight(cfi) {
       if (!cfi || !renditionInstance) return;
       toggleBookmarksHighlightsPanel();
-      renditionInstance.display(cfi);
+      sinaJumpDisplay(cfi);
     }
 
     function deleteCurrentHighlightAt(index) {
@@ -18030,6 +18721,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // Le HTML d'accueil recréé contient le sélecteur avec sa valeur d'origine
       // (vert) : on réapplique la couleur choisie pour que le rond la reprenne.
       applyGoalColor(goalColor);
+      updateSyncButton();
 
       const appTitle = document.getElementById('ui-app-title');
       const t = translations.fr;
@@ -18557,6 +19249,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       completeDropboxAuthFromRedirect();
       initPageDragGestures();
       autoSyncFromDropboxOnLoad();
+      updateSyncButton();
     };
 
     let orientationResizeTimeout = null;
