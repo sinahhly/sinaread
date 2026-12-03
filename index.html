@@ -7338,20 +7338,24 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         });
         return out;
       };
-      // Livres
-      const byId = new Map();
-      libraryBooks.forEach((b) => { if (b && b.id) byId.set(b.id, b); });
+      // Livres. Un même livre importé sur deux appareils reçoit deux identifiants différents
+      // (« book_ » + l'heure d'import) : on le reconnaît donc aussi par titre + auteur + format,
+      // pour que position, marque-pages, surlignages et notes se rejoignent d'un appareil à l'autre.
+      const bookKey = (b) => {
+        const n = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+        const t = n(b && b.title);
+        return t ? (t + '|' + n(b.author) + '|' + (b.hasPdf ? 'pdf' : 'epub')) : null;
+      };
+      const idMap = {};
       let addedBooks = 0, remoteWon = 0;
-      (Array.isArray(data.library) ? data.library : []).forEach((r) => {
-        if (!r || !r.id) return;
-        const l = byId.get(r.id);
-        if (!l) { byId.set(r.id, r); addedBooks++; return; }
+      const mergeTwo = (l, r) => {
         // Où as-tu lu en dernier (tous appareils confondus) ? Les horodatages sont des nombres (Date.now()).
         const stamp = (x) => Number(x.posAt) || Number(x.lastOpenedAt) || 0;
         const lt = stamp(l), rt = stamp(r);
         const win = rt > lt ? r : l, lose = win === r ? l : r;
         if (win === r) remoteWon++;
         const m = Object.assign({}, lose, win);
+        m.id = l.id;
         ['notes', 'bookNotes', 'bookmarks', 'highlights', 'drawings', 'readingHistory', 'finishedDates']
           .forEach((k) => { m[k] = uniq(win[k], lose[k]); });
         // Entrées du calendrier supprimées sur l'un des appareils : elles restent supprimées.
@@ -7367,7 +7371,30 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         if (!m.pdfAnno) m.pdfAnno = lose.pdfAnno || null;
         if (!m.coverUrl) m.coverUrl = lose.coverUrl;
         if (!m.base64Data) m.base64Data = l.base64Data || r.base64Data || null;
-        byId.set(r.id, m);
+        return m;
+      };
+      const byId = new Map();
+      libraryBooks.forEach((b) => { if (b && b.id) byId.set(b.id, b); });
+      // Doublons déjà présents ici (même livre arrivé sous deux identifiants) : on les réunit.
+      const byKey = new Map();
+      Array.from(byId.values()).forEach((b) => {
+        const k = bookKey(b); if (!k) return;
+        const first = byKey.get(k);
+        if (!first) { byKey.set(k, b); return; }
+        idMap[b.id] = first.id; byId.delete(b.id);
+        const m = mergeTwo(first, b); byId.set(first.id, m); byKey.set(k, m);
+      });
+      (Array.isArray(data.library) ? data.library : []).forEach((r) => {
+        if (!r || !r.id) return;
+        let l = byId.get(r.id);
+        if (!l) {
+          const k = bookKey(r), c = k ? byKey.get(k) : null;
+          if (c) { l = c; idMap[r.id] = c.id; remoteWon++; }
+        }
+        if (!l) { byId.set(r.id, r); const k = bookKey(r); if (k) byKey.set(k, r); addedBooks++; return; }
+        const m = mergeTwo(l, r);
+        byId.set(l.id, m);
+        const k = bookKey(m); if (k) byKey.set(k, m);
       });
       const merged = Object.assign({}, data);
       merged.library = Array.from(byId.values());
@@ -7380,7 +7407,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         if (!e) colById.set(c.id, c);
         else e.bookIds = Array.from(new Set(e.bookIds.concat(c.bookIds || [])));
       });
-      merged.collections = Array.from(colById.values());
+      merged.collections = Array.from(colById.values()).map((c) => Object.assign({}, c, { bookIds: Array.from(new Set((c.bookIds || []).map((id) => idMap[id] || id))) }));
       // Journal de lecture : on garde le plus grand temps de chaque jour
       const log = Object.assign({}, data.dailyReadingLog || {});
       Object.keys(dailyReadingLog).forEach((d) => { log[d] = Math.max(log[d] || 0, dailyReadingLog[d] || 0); });
