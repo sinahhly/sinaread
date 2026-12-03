@@ -6143,6 +6143,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     let isHudHidden = true;
     let locationSpineMap = [];
+    // Vrai seulement quand epub.js a FINI de calculer toutes les pages du livre (avant, la liste est partielle : total faux, page « 1 »).
+    let locationsReady = false;
+    let sessionStartCfi = null;
     let currentTocFlat = [];
     let currentAnnotationMode = 'highlight';
     // Couleur mémorisée indépendamment pour chaque type d'annotation, afin que
@@ -6337,7 +6340,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // qui redémarre à 1 à chaque nouveau chapitre et donnait donc presque
     // toujours "de la page 1 à la page 2" dans le calendrier.
     function getGlobalPageNumber(cfi, fallback) {
-      if (cfi && currentBookInstance && currentBookInstance.locations && currentBookInstance.locations.length()) {
+      if (cfi && locationsReady && currentBookInstance && currentBookInstance.locations && currentBookInstance.locations.length()) {
         try {
           const idx = currentBookInstance.locations.locationFromCfi(cfi);
           if (idx !== undefined && idx !== null && idx >= 0) return idx + 1;
@@ -7552,7 +7555,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       window.__sinaSyncChanges = [];
       let status = 'ok';
       try {
-        showDropboxSyncIndicator('Synchronisation…');
+        showDropboxSyncIndicator(force ? 'Réception depuis Dropbox…' : 'Synchronisation…');
         let data = null;
         try {
           const buffer = await dropboxDownloadFile('/sinaread_backup.json');
@@ -7583,17 +7586,17 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           if (remoteNewer || r.addedBooks > 0 || r.remoteWon > 0 || r.settingsRemote) {
             await applyDropboxBackupPayload(r.merged);
             if (remoteNewer && r.addedBooks === 0 && r.remoteWon === 0) localStorage.setItem('sinaread_local_timestamp', data.timestamp);
-            showDropboxSyncIndicator('Synchronisé');
-            hideDropboxSyncIndicator(1500);
+            if (!force) { showDropboxSyncIndicator('Synchronisé'); hideDropboxSyncIndicator(1500); }
           } else {
-            hideDropboxSyncIndicator(300);
+            if (!force) hideDropboxSyncIndicator(300);
           }
         } else {
-          hideDropboxSyncIndicator(300);
+          if (!force) hideDropboxSyncIndicator(300);
         }
         // Ce qui n'existe qu'ici (ou a été modifié hors-ligne) part maintenant vers Dropbox.
         if (force) {
           // Synchro manuelle : la version fusionnée (qui contient ta lecture hors-ligne) repart vers Dropbox tout de suite.
+          showDropboxSyncIndicator('Envoi vers Dropbox…');
           const payload = await buildDropboxBackupPayload();
           await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
           dropboxBackupPending = false;
@@ -10263,7 +10266,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function getSafeReadingPercent(cfi) {
       try {
         const loc = currentBookInstance && currentBookInstance.locations;
-        if (!loc || !cfi) return null;
+        if (!loc || !cfi || !locationsReady) return null;
         const n = (typeof loc.length === 'function') ? loc.length() : (loc.total || 0);
         if (!n) return null;
         const p = loc.percentageFromCfi(cfi);
@@ -10989,6 +10992,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       document.getElementById('hudBottomText').textContent = '1';
       document.getElementById('readerQuickMenu').classList.remove('open');
       locationSpineMap = [];
+      locationsReady = false;
+      sessionStartCfi = null;
+      window.__sinaLastLoc = null;
       currentTocFlat = [];
 
       const now = new Date();
@@ -11071,7 +11077,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         currentBookInstance.ready.then(() => {
           currentBookInstance.locations.generate(1000).then(() => {
+            locationsReady = true;
             buildLocationSpineMap();
+            // La page de départ de la session a pu être notée avant la fin du calcul : on la recalcule.
+            if (sessionStartCfi) currentSessionStartPage = getGlobalPageNumber(sessionStartCfi, currentSessionStartPage);
             renderTocTree(currentTocFlat);
             refreshReadingProgressFromLocation(); // la vraie progression, maintenant que l'index est prêt
             updateHud();
@@ -11092,6 +11101,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             // finirait par être identique à la page de fin.
             if (!sessionStartPageCaptured) {
               currentSessionStartPage = pageNow;
+              sessionStartCfi = location.start.cfi;
               sessionStartPageCaptured = true;
             }
             currentSessionEndPage = getGlobalPageNumber(location.end?.cfi, location.end?.displayed?.page || location.end?.index || pageNow);
@@ -11213,16 +11223,31 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const bottomText = document.getElementById('hudBottomText');
       const topText = document.getElementById('hudTopText');
       if (!bottomText || !topText || !currentBookInstance || !currentBookInstance.locations) return;
+      // Tant que le calcul des pages n'est pas terminé, le total et le numéro seraient faux
+      // (ex. « 1 sur 50 » puis « 1 sur 552 ») : on affiche « … » au lieu d'un chiffre trompeur.
+      if (!locationsReady) {
+        if (location && location.start && location.start.cfi) window.__sinaLastLoc = location;
+        if (isHudHidden) {
+          topText.textContent = currentOpenedBook ? currentOpenedBook.title : '';
+        } else {
+          topText.textContent = 'Calcul des pages…';
+        }
+        bottomText.textContent = '…';
+        return;
+      }
       const total = currentBookInstance.locations.length();
       if (!total) return;
 
       let currentCfi = null;
       if (location && location.start && location.start.cfi) {
         currentCfi = location.start.cfi;
+        window.__sinaLastLoc = location;
       } else if (renditionInstance && renditionInstance.currentLocation) {
         const loc = renditionInstance.currentLocation();
         if (loc && loc.start && loc.start.cfi) currentCfi = loc.start.cfi;
       }
+      // currentLocation() peut ne rien renvoyer : on retombe sur la dernière position connue (sinon « page 1 »).
+      if (!currentCfi && window.__sinaLastLoc && window.__sinaLastLoc.start) currentCfi = window.__sinaLastLoc.start.cfi;
 
       let current = 1;
       if (currentCfi) {
@@ -14794,7 +14819,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // getGlobalPageNumber ci-dessus, mais sans repli forcé — renvoie null si
     // les emplacements ne sont pas encore générés ou si le cfi est introuvable).
     function getPageNumberForCfi(cfi) {
-      if (!cfi || !currentBookInstance || !currentBookInstance.locations || !currentBookInstance.locations.length()) return null;
+      if (!cfi || !locationsReady || !currentBookInstance || !currentBookInstance.locations || !currentBookInstance.locations.length()) return null;
       try {
         const idx = currentBookInstance.locations.locationFromCfi(cfi);
         if (idx !== undefined && idx !== null && idx >= 0) return idx + 1;
@@ -16353,6 +16378,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             const pageNow = getGlobalPageNumber(location.start.cfi, fallbackNow);
             if (!sessionStartPageCaptured) {
               currentSessionStartPage = pageNow;
+              sessionStartCfi = location.start.cfi;
               sessionStartPageCaptured = true;
             }
             currentSessionEndPage = getGlobalPageNumber(location.end?.cfi, location.end?.displayed?.page || location.end?.index || pageNow);
@@ -16363,7 +16389,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             const pctSafe = getSafeReadingPercent(location.start.cfi);
             if (pctSafe !== null) applyBookProgress(currentOpenedBook, pctSafe);
           }
-          updatePageIndicator(location);
+          updateHud(location);
         });
 
         // Un changement de réglages (mode de page, mise en page...) recrée la
