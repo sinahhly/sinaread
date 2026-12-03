@@ -4746,6 +4746,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           <button onclick="triggerDropboxRestore()" style="padding: 10px; background: rgba(0,0,0,0.06); color: var(--text-color); border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
             <i class="fa-solid fa-cloud-arrow-down"></i> Restaurer depuis Dropbox
           </button>
+          <button onclick="dropboxDiagnose()" style="padding: 10px; background: rgba(0,0,0,0.06); color: var(--text-color); border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
+            <i class="fa-solid fa-stethoscope"></i> Vérifier la connexion Dropbox
+          </button>
+          <div id="dropboxDiagBox" style="display:none; font-size:0.75rem; line-height:1.5; padding:10px; border-radius:8px; background:rgba(0,0,0,0.06); white-space:pre-wrap; word-break:break-word;"></div>
+          <button onclick="dropboxDeleteBackup()" style="padding: 10px; background: none; border: 1px solid #e53935; color: #e53935; border-radius: 8px; font-weight: bold; cursor: pointer;">
+            <i class="fa-solid fa-cloud-xmark"></i> Supprimer la sauvegarde Dropbox
+          </button>
           <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
             <input type="checkbox" id="autoSyncLaunchToggle" onchange="toggleAutoSyncLaunch(this.checked)" style="margin-top:3px;">
             <span>Synchroniser automatiquement au lancement et au retour en ligne<br><span style="opacity:.6; font-size:.7rem;">Désactivé = rien ne part ni ne revient tant que tu n'appuies pas sur « Synchroniser » (accueil).</span></span>
@@ -7279,6 +7286,60 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); }
         }
       }, 4000);
+    }
+
+    // ----- Diagnostic Dropbox : compare ce que voient le téléphone et l'ordinateur -----
+    async function dropboxDiagnose() {
+      const box = document.getElementById('dropboxDiagBox'); if (!box) return;
+      box.style.display = 'block'; box.textContent = 'Vérification…';
+      const lines = [];
+      const key = dropboxAppKey || '';
+      lines.push('Appareil : ' + ((window.sinaDesktop) ? 'Windows' : 'navigateur / PWA'));
+      lines.push('Clé d\'application : ' + (key ? key.slice(0, 4) + '…' + key.slice(-3) + ' (' + key.length + ' car.)' : 'non définie'));
+      // Compte (nécessite l'autorisation « account_info.read » ; sinon on l'indique simplement)
+      try {
+        const r = await fetch('https://api.dropboxapi.com/2/users/get_current_account', { method: 'POST', headers: { 'Authorization': 'Bearer ' + dropboxToken } });
+        if (r.status === 401) throw new Error('AUTH_EXPIRED');
+        if (r.ok) { const a = await r.json(); lines.push('Compte : ' + ((a.name && a.name.display_name) || '?') + ' — ' + (a.email || '?')); }
+        else lines.push('Compte : non lisible (autorisation manquante)');
+      } catch (e) { if (e && e.message === 'AUTH_EXPIRED') { box.textContent = 'Connexion expirée : reconnecte-toi à Dropbox.'; return; } lines.push('Compte : non lisible'); }
+      // Sauvegarde distante
+      try {
+        const m = await dropboxApiCall('files/get_metadata', { path: '/sinaread_backup.json' });
+        lines.push('Sauvegarde Dropbox : ' + (m.path_display || '/sinaread_backup.json'));
+        lines.push('  taille ' + (m.size / 1048576).toFixed(1) + ' Mo, modifiée le ' + new Date(m.server_modified).toLocaleString('fr-FR'));
+        try {
+          const buf = await dropboxDownloadFile('/sinaread_backup.json');
+          const d = JSON.parse(new TextDecoder('utf-8').decode(buf));
+          const lib = Array.isArray(d.library) ? d.library : [];
+          lines.push('  livres dedans : ' + lib.length + (lib.length ? ' — ' + lib.slice(0, 4).map((b) => b.title).join(' ; ') + (lib.length > 4 ? '…' : '') : ''));
+        } catch (e) { lines.push('  contenu illisible'); }
+      } catch (e) {
+        if (e && e.message === 'AUTH_EXPIRED') { box.textContent = 'Connexion expirée : reconnecte-toi à Dropbox.'; return; }
+        lines.push(/not_found|\(409\)/.test(String(e && e.message)) ? 'Sauvegarde Dropbox : aucune (elle sera créée à la prochaine synchro)' : 'Sauvegarde Dropbox : erreur ' + (e && e.message ? e.message.slice(0, 120) : ''));
+      }
+      // Local
+      lines.push('Sur cet appareil : ' + libraryBooks.length + ' livre(s)' + (libraryBooks.length ? ' — ' + libraryBooks.slice(0, 4).map((b) => b.title).join(' ; ') + (libraryBooks.length > 4 ? '…' : '') : ''));
+      let last = 0; try { last = Number(localStorage.getItem('sinaread_last_sync_at')) || 0; } catch (e) { /* ignore */ }
+      lines.push('Dernière synchro ici : ' + (last ? new Date(last).toLocaleString('fr-FR') : 'jamais'));
+      lines.push('Synchro automatique : ' + (isAutoSyncOn() ? 'activée' : 'désactivée'));
+      box.textContent = lines.join('\n');
+    }
+
+    async function dropboxDeleteBackup() {
+      if (!dropboxToken) { await customAlert("Veuillez d'abord vous connecter à Dropbox."); return; }
+      const ok = await customConfirm("Supprimer la sauvegarde sur Dropbox ? Tes livres restent sur cet appareil, mais la copie commune à tous tes appareils sera effacée (une nouvelle sera créée à la prochaine synchro).", "Supprimer", "Annuler");
+      if (!ok) return;
+      try {
+        await dropboxApiCall('files/delete_v2', { path: '/sinaread_backup.json' });
+        window.__sinaLastRemote = null;
+        markSyncDirty(true); updateBookSyncIcons(); if (typeof updateSyncButton === 'function') updateSyncButton();
+        await customAlert("Sauvegarde supprimée. Appuie sur « Synchroniser » sur l'appareil qui a tes livres pour en créer une nouvelle.");
+      } catch (e) {
+        if (e && e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return; }
+        if (/not_found|\(409\)/.test(String(e && e.message))) { await customAlert("Il n'y a aucune sauvegarde à supprimer sur Dropbox."); return; }
+        await customAlert("Impossible de supprimer la sauvegarde : " + (e && e.message ? e.message.slice(0, 160) : 'erreur'));
+      }
     }
 
     async function triggerDropboxRestore() {
