@@ -4448,6 +4448,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }
 </script>
+<style>
+    #sinaBrightnessToast { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:60; pointer-events:none; opacity:0; transition:opacity .18s ease; background:rgba(0,0,0,.72); color:#fff; padding:10px 16px; border-radius:14px; font:600 .95rem system-ui,sans-serif; display:flex; align-items:center; gap:8px; }
+    #sinaBrightnessToast.show { opacity:1; }
+  </style>
 </head>
 <body>
 
@@ -4746,6 +4750,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             <input type="checkbox" id="autoSyncLaunchToggle" onchange="toggleAutoSyncLaunch(this.checked)" style="margin-top:3px;">
             <span>Synchroniser automatiquement au lancement et au retour en ligne<br><span style="opacity:.6; font-size:.7rem;">Désactivé = rien ne part ni ne revient tant que tu n'appuies pas sur « Synchroniser » (accueil).</span></span>
           </label>
+          <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
+            <input type="checkbox" id="syncThemeToggle" onchange="sinaSetSyncFlag('theme', this.checked)" style="margin-top:3px;">
+            <span>Synchroniser le thème (accueil)<br><span style="opacity:.6; font-size:.7rem;">Thème et couleurs de l'accueil, style du calendrier, tri de la bibliothèque, couleur de l'objectif.</span></span>
+          </label>
+          <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
+            <input type="checkbox" id="syncReaderToggle" onchange="sinaSetSyncFlag('reader', this.checked)" style="margin-top:3px;">
+            <span>Synchroniser les réglages du lecteur<br><span style="opacity:.6; font-size:.7rem;">Thème du lecteur, couleurs, police, taille, marges, interlignes, luminosité, flèches de navigation, animation des pages.</span></span>
+          </label>
+          <p style="font-size:.7rem; opacity:.6; margin:-2px 0 0;">Toujours synchronisés : livres, position de lecture, marque-pages, surlignages, notes, calendrier et statistiques.</p>
           <button onclick="logoutDropbox()" style="background: none; border: none; color: #e53935; cursor: pointer; text-align: left; font-size: 0.8rem; margin-top: 5px;">Se déconnecter de Dropbox</button>
         </div>
         <hr style="border: none; border-top: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent); margin: 4px 0;">
@@ -5926,6 +5939,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
       const dim = Math.max(0, (100 - val) / 100) * 0.7;
       overlay.style.opacity = dim;
+      sinaBrightnessPersistSoon();
+    }
+    let sinaBrightnessSaveTimer = null;
+    function sinaBrightnessPersistSoon() {
+      if (sinaBrightnessSaveTimer) clearTimeout(sinaBrightnessSaveTimer);
+      sinaBrightnessSaveTimer = setTimeout(() => {
+        sinaBrightnessSaveTimer = null;
+        try { saveReaderSettingsToStorage(); syncExtrasChanged(); } catch (e) { /* ignore */ }
+      }, 700);
     }
 
     // Met à jour l'extrait de texte du panneau "Personnaliser" pour qu'il
@@ -6458,6 +6480,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Pour les réglages hors « saveAppData » (couleur de l'objectif, liens favoris, voix, langue de
     // traduction) : marque la modification comme récente et relance la sauvegarde Dropbox.
     function syncExtrasChanged() {
+      try { sinaCheckSettingsChanged(); } catch (e) { /* ignore */ }
       try { window.__lastSaveTs = new Date().toISOString(); localStorage.setItem('sinaread_local_timestamp', window.__lastSaveTs); } catch (e) { /* ignore */ }
       try { scheduleStateSnapshot(); } catch (e) { /* ignore */ }
       try { triggerDropboxAutoBackup(); } catch (e) { /* ignore */ }
@@ -6540,7 +6563,72 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
     }
 
+    // ----- Réglages d'apparence : leur propre horodatage -----
+    // Avant, UN seul horodatage servait à tout (livres, position, thème, police, marges...).
+    // Lire un livre sur un autre appareil le rendait « plus récent » et ses vieux réglages
+    // écrasaient ceux que tu venais de choisir sur le téléphone. Maintenant les réglages
+    // (thème, couleurs, police, marges, mise en page, animation de page...) ont leur horodatage,
+    // qui n'avance QUE quand l'un d'eux change vraiment sur l'appareil.
+    function sinaSettingsSig() {
+      let rs = null, fn = null, ra = null, tl = null, bgSig = '';
+      try { rs = localStorage.getItem('sinaread_reader_settings'); } catch (e) { /* ignore */ }
+      try { fn = localStorage.getItem('sinaFootnoteBubbleColor'); } catch (e) { /* ignore */ }
+      try { ra = localStorage.getItem('sinaread_readaloud_v1'); } catch (e) { /* ignore */ }
+      try { tl = localStorage.getItem('sinaread_translate_target_lang'); } catch (e) { /* ignore */ }
+      try { const u = readerBgImageUrl || ''; bgSig = u.length + ':' + u.slice(0, 60) + ':' + u.slice(-60); } catch (e) { /* ignore */ }
+      let rest = [];
+      try { rest = [themeMode, customThemeVars, calendarStyle, librarySortMode, goalColor || null, dailyGoalMinutes]; } catch (e) { /* ignore */ }
+      return JSON.stringify([rest, bgSig, rs, fn, ra, tl]);
+    }
+    function sinaGetSettingsAt() {
+      try { return Number(localStorage.getItem('sinaread_settings_at')) || 0; } catch (e) { return 0; }
+    }
+    function sinaCheckSettingsChanged() {
+      try {
+        const sig = sinaSettingsSig();
+        const prev = localStorage.getItem('sinaread_settings_sig');
+        if (prev === sig) return;
+        if (prev === null) {
+          // Première fois : un appareil déjà personnalisé garde ses réglages comme « les tiens » ;
+          // un appareil tout neuf reste à 0 et récupérera ceux de Dropbox.
+          const customized = !!(localStorage.getItem('sinaread_reader_settings') || localStorage.getItem('sinaread_custom_theme') || (typeof libraryBooks !== 'undefined' && libraryBooks && libraryBooks.length));
+          if (customized && !sinaGetSettingsAt()) localStorage.setItem('sinaread_settings_at', String(Date.now()));
+        } else {
+          localStorage.setItem('sinaread_settings_at', String(Date.now()));
+        }
+        localStorage.setItem('sinaread_settings_sig', sig);
+      } catch (e) { /* ignore */ }
+    }
+
+    // La position de lecture n'était écrite sur l'appareil qu'à la fermeture du livre : si l'appli était
+    // coupée avant (iPhone qui ferme la PWA en arrière-plan, plus de batterie...), la lecture hors-ligne
+    // était perdue et la synchro ramenait l'ancienne position. On l'enregistre maintenant ~1 s après
+    // chaque changement de page, et tout de suite quand l'appli passe en arrière-plan.
+    let sinaPosSaveTimer = null;
+    function sinaSavePositionSoon() {
+      if (sinaPosSaveTimer) clearTimeout(sinaPosSaveTimer);
+      sinaPosSaveTimer = setTimeout(() => sinaFlushPositionSave(false), 1200);
+    }
+    function sinaFlushPositionSave(urgent) {
+      if (sinaPosSaveTimer) { clearTimeout(sinaPosSaveTimer); sinaPosSaveTimer = null; }
+      try { window.__sinaPositionOnlySave = true; saveAppData(); } catch (e) { /* ignore */ }
+      window.__sinaPositionOnlySave = false;
+      if (urgent) { try { writeStateSnapshot(); } catch (e) { /* ignore */ } }
+    }
+    function sinaNotePosition(b, cfi) {
+      if (!b || !cfi) return;
+      const changed = b.lastCfi !== cfi;
+      b.lastCfi = cfi;
+      // Juste après l'ouverture, la mise en page peut décaler un peu le repère sans que tu aies lu :
+      // on n'avance alors pas l'horodatage (sinon l'ouverture d'un livre « gagnerait » contre une vraie lecture).
+      const settling = Date.now() - (window.__sinaOpenAt || 0) < 2500;
+      if (changed && !settling) { b.posAt = Date.now(); sinaSavePositionSoon(); }
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && sinaPosSaveTimer) sinaFlushPositionSave(true); });
+    window.addEventListener('pagehide', () => { if (sinaPosSaveTimer) sinaFlushPositionSave(true); });
+
     function saveAppData() {
+      try { sinaCheckSettingsChanged(); } catch (e) { /* ignore */ }
       try {
         const cleanBooks = libraryBooks.map(b => ({
           id: b.id,
@@ -6614,7 +6702,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         scheduleStateSnapshot();
 
         if (dropboxToken) {
-          triggerDropboxAutoBackup();
+          if (window.__sinaPositionOnlySave) {
+            // Simple mémorisation de la position de lecture : on ne renvoie pas toute la bibliothèque
+            // à chaque page (trop lourd) ; on note juste « à envoyer » (envoi à la fermeture du livre / à la synchro).
+            window.__sinaPositionOnlySave = false;
+            markSyncDirty(true);
+            try { updateBookSyncIcons(); updateSyncButton(); } catch (e) { /* ignore */ }
+          } else {
+            triggerDropboxAutoBackup();
+          }
         }
       } catch(e) {
         console.error("Erreur de sauvegarde localStorage", e);
@@ -6892,6 +6988,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const uriEl = document.getElementById('dropboxRedirectUri');
       if (uriEl) uriEl.textContent = dropboxRedirectUri();
       const autoT = document.getElementById('autoSyncLaunchToggle'); if (autoT) autoT.checked = isAutoSyncOn();
+      const thT = document.getElementById('syncThemeToggle'); if (thT) thT.checked = sinaSyncFlag('theme');
+      const rdT = document.getElementById('syncReaderToggle'); if (rdT) rdT.checked = sinaSyncFlag('reader');
       openModal('dropboxSyncModal');
     }
 
@@ -6978,7 +7076,46 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // tous les autres réglages/données de l'appli (thème, collections,
     // objectifs de lecture, etc.) — jusqu'ici seuls les livres (sans leur
     // contenu) et la langue étaient réellement sauvegardés.
-    async function buildDropboxBackupPayload() {
+    // ----- Synchronisation sélective : thème de l'accueil / réglages du lecteur -----
+    // Deux cases (fenêtre Dropbox). Cochées par défaut. Décochées : ces réglages ne partent plus
+    // vers Dropbox (on y conserve ce qui s'y trouve) et ceux de Dropbox ne sont plus appliqués ici.
+    // Livres, position, marque-pages, surlignages, notes et calendrier restent toujours synchronisés.
+    const SINA_SYNC_THEME_KEYS = ['themeMode', 'customThemeVars', 'goalColor', 'calendarStyle', 'librarySortMode'];
+    const SINA_SYNC_READER_KEYS = ['readerSettings', 'readerBgImageUrl', 'readAloud', 'translateLang', 'footnoteColor'];
+    function sinaSyncFlag(name) { try { return localStorage.getItem('sinaread_sync_' + name) !== '0'; } catch (e) { return true; } }
+    function sinaSetSyncFlag(name, on) {
+      try { localStorage.setItem('sinaread_sync_' + name, on ? '1' : '0'); } catch (e) { /* ignore */ }
+      try { markSyncDirty(true); updateBookSyncIcons(); if (typeof updateSyncButton === 'function') updateSyncButton(); } catch (e) { /* ignore */ }
+    }
+    function sinaStripUnsynced(obj) {
+      if (!sinaSyncFlag('theme')) SINA_SYNC_THEME_KEYS.forEach((k) => { delete obj[k]; });
+      if (!sinaSyncFlag('reader')) SINA_SYNC_READER_KEYS.forEach((k) => { delete obj[k]; });
+      return obj;
+    }
+    function sinaRememberRemoteSettings(data) {
+      if (!data) return;
+      const keep = {};
+      SINA_SYNC_THEME_KEYS.concat(SINA_SYNC_READER_KEYS).forEach((k) => { if (k in data) keep[k] = data[k]; });
+      window.__sinaLastRemote = keep;
+    }
+    // Avant l'envoi : pour une catégorie décochée, on remet dans la sauvegarde ce qui est déjà sur Dropbox.
+    async function sinaKeepRemoteForUnsynced(payload) {
+      const offT = !sinaSyncFlag('theme'), offR = !sinaSyncFlag('reader');
+      if (!offT && !offR) return payload;
+      let rem = window.__sinaLastRemote;
+      if (!rem) {
+        try {
+          const buf = await dropboxDownloadFile('/sinaread_backup.json');
+          rem = JSON.parse(new TextDecoder('utf-8').decode(buf));
+          sinaRememberRemoteSettings(rem);
+        } catch (e) { rem = null; }
+      }
+      const keys = (offT ? SINA_SYNC_THEME_KEYS : []).concat(offR ? SINA_SYNC_READER_KEYS : []);
+      keys.forEach((k) => { if (rem && k in rem) payload[k] = rem[k]; else delete payload[k]; });
+      return payload;
+    }
+
+    async function buildDropboxBackupPayloadRaw() {
       const booksWithContent = await Promise.all(libraryBooks.map(async (b) => {
         let base64Data = b.base64Data;
         if (!base64Data && b.id) {
@@ -7011,14 +7148,21 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         savedSites: (() => { try { const a = JSON.parse(localStorage.getItem('sinaread_saved_sites') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })(),
         readAloud: (() => { try { return JSON.parse(localStorage.getItem('sinaread_readaloud_v1') || 'null'); } catch (e) { return null; } })(),
         translateLang: localStorage.getItem('sinaread_translate_target_lang') || null,
+        footnoteColor: (() => { try { return localStorage.getItem('sinaFootnoteBubbleColor') || null; } catch (e) { return null; } })(),
+        settingsAt: (() => { sinaCheckSettingsChanged(); return sinaGetSettingsAt(); })(),
         timestamp: new Date().toISOString()
       };
+    }
+    async function buildDropboxBackupPayload() {
+      const payload = await buildDropboxBackupPayloadRaw();
+      return sinaKeepRemoteForUnsynced(payload);
     }
 
     // Réapplique un objet de sauvegarde (venant de Dropbox) : remet à jour
     // toutes les variables en mémoire, ré-écrit le contenu des livres dans
     // IndexedDB, persiste tout en local puis rafraîchit l'affichage.
     async function applyDropboxBackupPayload(data) {
+      data = sinaStripUnsynced(Object.assign({}, data));
       if (data.library) {
         libraryBooks = data.library;
         for (const b of libraryBooks) {
@@ -7033,6 +7177,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (data.readerSettings) {
         localStorage.setItem('sinaread_reader_settings', JSON.stringify(data.readerSettings));
         loadReaderSettingsFromStorage();
+        try { if (typeof applyReaderSettings === 'function') applyReaderSettings(); } catch (e) { /* ignore */ }
       }
       if (data.dailyReadingLog) dailyReadingLog = data.dailyReadingLog;
       if (data.dailyGoalMinutes) dailyGoalMinutes = data.dailyGoalMinutes;
@@ -7067,6 +7212,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
       if (data.translateLang) {
         try { localStorage.setItem('sinaread_translate_target_lang', data.translateLang); } catch (e) { /* ignore */ }
+      }
+      if (data.__settingsFromRemote && 'footnoteColor' in data) {
+        try { if (data.footnoteColor) localStorage.setItem('sinaFootnoteBubbleColor', data.footnoteColor); else localStorage.removeItem('sinaFootnoteBubbleColor'); } catch (e) { /* ignore */ }
+      }
+      if (data.__settingsFromRemote && (sinaSyncFlag('theme') || sinaSyncFlag('reader'))) {
+        // Ces réglages viennent de Dropbox : on garde SON horodatage (ce n'est pas un changement fait ici).
+        try { localStorage.setItem('sinaread_settings_at', String(Number(data.settingsAt) || 0)); localStorage.setItem('sinaread_settings_sig', sinaSettingsSig()); } catch (e) { /* ignore */ }
       }
 
       saveAppData();
@@ -7195,7 +7347,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const l = byId.get(r.id);
         if (!l) { byId.set(r.id, r); addedBooks++; return; }
         // Où as-tu lu en dernier (tous appareils confondus) ? Les horodatages sont des nombres (Date.now()).
-        const stamp = (x) => Math.max(Number(x.posAt) || 0, Number(x.lastOpenedAt) || 0);
+        const stamp = (x) => Number(x.posAt) || Number(x.lastOpenedAt) || 0;
         const lt = stamp(l), rt = stamp(r);
         const win = rt > lt ? r : l, lose = win === r ? l : r;
         if (win === r) remoteWon++;
@@ -7210,7 +7362,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             m.deletedHistory.length !== (l.deletedHistory || []).length) remoteWon++;
         m.hasPdf = !!(l.hasPdf || r.hasPdf);
         m.readTime = Math.max(Number(l.readTime) || 0, Number(r.readTime) || 0) || m.readTime;
-        m.posAt = Math.max(Number(l.posAt) || 0, Number(r.posAt) || 0, Number(l.lastOpenedAt) || 0, Number(r.lastOpenedAt) || 0) || null;
+        m.posAt = Math.max(Number(l.posAt) || 0, Number(r.posAt) || 0) || Math.max(Number(l.lastOpenedAt) || 0, Number(r.lastOpenedAt) || 0) || null;
+        m.lastOpenedAt = Math.max(Number(l.lastOpenedAt) || 0, Number(r.lastOpenedAt) || 0) || m.lastOpenedAt;
         if (!m.pdfAnno) m.pdfAnno = lose.pdfAnno || null;
         if (!m.coverUrl) m.coverUrl = lose.coverUrl;
         if (!m.base64Data) m.base64Data = l.base64Data || r.base64Data || null;
@@ -7235,14 +7388,24 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       merged.longestStreak = Math.max(longestStreak || 0, data.longestStreak || 0);
       merged.manualReadEntries = uniq(manualReadEntries, data.manualReadEntries);
       merged.yearlyGoals = remoteNewer ? Object.assign({}, yearlyGoals, data.yearlyGoals) : Object.assign({}, data.yearlyGoals, yearlyGoals);
-      if (!remoteNewer) {
+      sinaCheckSettingsChanged();
+      const localSA = sinaGetSettingsAt();
+      const remoteSA = Number(data.settingsAt) || 0;
+      // Les réglages de Dropbox ne passent devant les tiens que s'ils ont été changés PLUS TARD que les tiens
+      // (ou si cet appareil est tout neuf et n'a encore rien de personnalisé).
+      const remoteSettingsWin = remoteSA > localSA || (localSA === 0 && !!(data.readerSettings || data.customThemeVars || data.themeMode));
+      if (!remoteSettingsWin) {
         // Les réglages locaux sont plus récents : ils gardent la priorité.
         merged.themeMode = themeMode; merged.customThemeVars = customThemeVars;
         merged.readerBgImageUrl = readerBgImageUrl; merged.dailyGoalMinutes = dailyGoalMinutes;
         merged.librarySortMode = librarySortMode; merged.calendarStyle = calendarStyle; merged.goalColor = goalColor || null;
-        delete merged.readerSettings; delete merged.readAloud; delete merged.translateLang;
+        delete merged.readerSettings; delete merged.readAloud; delete merged.translateLang; delete merged.footnoteColor;
+        merged.settingsAt = localSA;
+      } else {
+        merged.__settingsFromRemote = true;
+        merged.settingsAt = remoteSA;
       }
-      return { merged: merged, addedBooks: addedBooks, remoteWon: remoteWon };
+      return { merged: merged, addedBooks: addedBooks, remoteWon: remoteWon, settingsRemote: remoteSettingsWin };
     }
 
     // Mode de synchronisation : MANUEL par défaut (bouton « Synchroniser » sur l'accueil).
@@ -7277,6 +7440,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           if (!/\(409\)/.test(String(e && e.message))) throw e;
         }
 
+        sinaRememberRemoteSettings(data);
         const remoteTime = data && data.timestamp ? new Date(data.timestamp).getTime() : 0;
         const localTimeRaw = localStorage.getItem('sinaread_local_timestamp');
         const localTime = localTimeRaw ? new Date(localTimeRaw).getTime() : 0;
@@ -7288,7 +7452,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         if (data && data.library) {
           const r = mergeBackupWithLocal(data, remoteNewer);
-          if (remoteNewer || r.addedBooks > 0 || r.remoteWon > 0) {
+          if (remoteNewer || r.addedBooks > 0 || r.remoteWon > 0 || r.settingsRemote) {
             await applyDropboxBackupPayload(r.merged);
             if (remoteNewer && r.addedBooks === 0 && r.remoteWon === 0) localStorage.setItem('sinaread_local_timestamp', data.timestamp);
             showDropboxSyncIndicator('Synchronisé');
@@ -7351,7 +7515,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
 
     // Réessaie la synchronisation dès que le réseau revient ou que l'appli repasse au premier plan.
-    window.addEventListener('online', () => { autoSyncFromDropboxOnLoad(); });
+    window.addEventListener('online', async () => {
+      const st = await autoSyncFromDropboxOnLoad();
+      if (st === 'error') setTimeout(() => { autoSyncFromDropboxOnLoad(); }, 4000);
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && navigator.onLine !== false) autoSyncFromDropboxOnLoad();
     });
@@ -10660,7 +10827,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // resynchronisées depuis Dropbox) peuvent ne pas avoir d'id/couleur : on
       // les complète pour que le post-it + le léger fond restent cohérents.
       if (currentOpenedBook.notes) currentOpenedBook.notes.forEach(ensureNoteDefaults);
-      book.lastOpenedAt = Date.now(); book.posAt = Math.max(book.posAt || 0, book.lastOpenedAt);
+      book.lastOpenedAt = Date.now(); window.__sinaOpenAt = Date.now();
       updateQmContenuProgress(book.progress || 0);
       sessionStartTimestamp = Date.now();
       if (goalCheckIntervalId) clearInterval(goalCheckIntervalId);
@@ -10793,7 +10960,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             // Mémorisée en mémoire à chaque changement de page ; effectivement
             // écrite sur disque quand saveAppData() tourne (notamment à la
             // fermeture du lecteur, voir closeReader()).
-            book.lastCfi = location.start.cfi; book.posAt = Date.now();
+            sinaNotePosition(book, location.start.cfi);
 
             // Progression : seulement si l'index des positions est prêt. Sinon epub.js renvoie null,
             // ce qui était pris pour 0 % et écrasait la vraie progression (affichée « 0 % » à tort).
@@ -12763,6 +12930,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           }, { passive: false });
           doc.addEventListener('pointerup', () => endPageDrag());
           doc.addEventListener('pointercancel', () => endPageDrag());
+          sinaBindBrightnessGesture(doc, () => {
+            try { const fe = contents.window.frameElement; if (fe) { const r = fe.getBoundingClientRect(); return [r.left, r.top]; } } catch (err) { /* ignore */ }
+            return [0, 0];
+          });
         }
       });
     }
@@ -15230,7 +15401,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           color = d.getAttribute('data-fn-color');
           applyColor(color);
           const ci = bubble.querySelector('[data-fn-custom]'); if (ci) ci.value = color;
-          try { localStorage.setItem(SINA_FN_COLOR_KEY, color); } catch (e) { /* ignore */ }
+          try { localStorage.setItem(SINA_FN_COLOR_KEY, color); sinaCheckSettingsChanged(); } catch (e) { /* ignore */ }
         });
       });
       const custom = bubble.querySelector('[data-fn-custom]');
@@ -15238,7 +15409,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         custom.addEventListener('input', () => {
           color = custom.value;
           applyColor(color);
-          try { localStorage.setItem(SINA_FN_COLOR_KEY, color); } catch (e) { /* ignore */ }
+          try { localStorage.setItem(SINA_FN_COLOR_KEY, color); sinaCheckSettingsChanged(); } catch (e) { /* ignore */ }
         });
       }
       const goBtn = bubble.querySelector('[data-fn-go]');
@@ -15660,7 +15831,85 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const container = document.getElementById('viewer-container');
       if (!checkbox || !container) return;
       container.classList.toggle('show-page-arrows', checkbox.checked);
+      try { saveReaderSettingsToStorage(); } catch (e) { /* ignore */ }
     }
+
+    // ===== Geste de luminosité : glisser verticalement sur le côté de la page =====
+    // Du haut vers le bas = moins lumineux ; du bas vers le haut = plus lumineux.
+    // Actif sur les deux côtés (22 % de la largeur), en lecture paginée ; ne gêne ni le tourné de page
+    // (horizontal) ni le surlignage (au milieu du texte). Fonctionne sur le texte (iframe) ET en dehors.
+    const SINA_BRIGHT_EDGE = 0.22;
+    const sinaBright = { on: false, engaged: false, sx: 0, sy: 0, startVal: 100, h: 1 };
+    function sinaBrightToast(val) {
+      const rv = document.getElementById('reader-view'); if (!rv) return;
+      let t = document.getElementById('sinaBrightnessToast');
+      if (!t) { t = document.createElement('div'); t.id = 'sinaBrightnessToast'; rv.appendChild(t); }
+      t.innerHTML = '<i class="fa-solid fa-sun"></i><span></span>';
+      t.lastChild.textContent = Math.round(val) + ' %';
+      t.classList.add('show');
+      clearTimeout(t.__h); t.__h = setTimeout(() => t.classList.remove('show'), 900);
+    }
+    function sinaBrightDown(x, y) {
+      sinaBright.on = false; sinaBright.engaged = false;
+      try { if (typeof isPaginatedReadingMode === 'function' && !isPaginatedReadingMode()) return; } catch (e) { return; }
+      const c = document.getElementById('viewer-container'); const rg = document.getElementById('rsBrightnessRange');
+      if (!c || !rg) return;
+      const r = c.getBoundingClientRect(); if (!r.width) return;
+      const fx = (x - r.left) / r.width;
+      if (fx > SINA_BRIGHT_EDGE && fx < 1 - SINA_BRIGHT_EDGE) return;
+      sinaBright.on = true; sinaBright.sx = x; sinaBright.sy = y;
+      sinaBright.startVal = parseFloat(rg.value) || 100; sinaBright.h = r.height || 1;
+    }
+    // renvoie true si le geste est « pris » (le navigateur ne doit alors pas défiler)
+    function sinaBrightMove(x, y) {
+      if (!sinaBright.on) return false;
+      const dx = x - sinaBright.sx, dy = y - sinaBright.sy;
+      if (!sinaBright.engaged) {
+        if (Math.abs(dy) < 14 || Math.abs(dy) < Math.abs(dx) * 1.6) {
+          if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy)) sinaBright.on = false; // geste horizontal : c'est un tourné de page
+          return false;
+        }
+        sinaBright.engaged = true;
+        try { pageDragState.active = false; pageDragState.moved = false; } catch (e) { /* ignore */ }
+        try { const sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) { /* ignore */ }
+      }
+      const rg = document.getElementById('rsBrightnessRange'); if (!rg) return true;
+      const min = parseFloat(rg.min) || 30, max = parseFloat(rg.max) || 100;
+      const v = Math.max(min, Math.min(max, sinaBright.startVal - (dy / (sinaBright.h * 0.7)) * (max - min)));
+      rg.value = Math.round(v);
+      applyReaderBrightness();
+      sinaBrightToast(v);
+      return true;
+    }
+    function sinaBrightUp() {
+      const was = sinaBright.engaged;
+      sinaBright.on = false; sinaBright.engaged = false;
+      if (was) {
+        try { pageDragState.justDragged = true; setTimeout(() => { pageDragState.justDragged = false; }, 250); } catch (e) { /* ignore */ }
+      }
+    }
+    function sinaBindBrightnessGesture(doc, frameOffset) {
+      if (!doc || doc.__sinaBright) return;
+      doc.__sinaBright = true;
+      const xy = (t) => { const o = frameOffset ? frameOffset() : [0, 0]; return [t.clientX + o[0], t.clientY + o[1]]; };
+      doc.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) { sinaBright.on = false; sinaBright.engaged = false; return; }
+        if (!frameOffset && !(e.target && e.target.closest && e.target.closest('#viewer-container'))) { sinaBright.on = false; return; }
+        const p = xy(e.touches[0]); sinaBrightDown(p[0], p[1]);
+      }, { passive: true, capture: true });
+      doc.addEventListener('touchmove', (e) => {
+        if (!sinaBright.on || e.touches.length !== 1) return;
+        const p = xy(e.touches[0]);
+        if (sinaBrightMove(p[0], p[1]) && e.cancelable) { e.preventDefault(); e.stopPropagation(); }
+      }, { passive: false, capture: true });
+      const end = () => sinaBrightUp();
+      doc.addEventListener('touchend', end, { capture: true });
+      doc.addEventListener('touchcancel', end, { capture: true });
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const rv = document.getElementById('reader-view');
+      if (rv) sinaBindBrightnessGesture(rv, null);
+    });
 
     // ===== Actions rapides du panneau "Thème et réglages" (icônes rondes) =====
 
@@ -15839,7 +16088,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       'readerBgCol', 'readerBgImgOpacity', 'readerFontFamily', 'styleBold',
       'styleItalic', 'styleUnderline', 'styleShadow', 'styleJustify',
       'styleHyphenate', 'spacePara', 'spaceLine', 'settingMarginTop',
-      'settingMarginBottom', 'settingMarginLeft', 'settingMarginRight'
+      'settingMarginBottom', 'settingMarginLeft', 'settingMarginRight',
+      'rsBrightnessRange', 'settingShowPageArrows'
     ];
 
     // Ces réglages n'étaient jusqu'ici jamais sauvegardés : ils repartaient à
@@ -15855,6 +16105,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         values[id] = (el.type === 'checkbox') ? el.checked : el.value;
       });
       localStorage.setItem('sinaread_reader_settings', JSON.stringify(values));
+      try { sinaCheckSettingsChanged(); } catch (e) { /* ignore */ }
     }
 
     function loadReaderSettingsFromStorage() {
@@ -15875,6 +16126,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // haut et les sliders de marges avec les valeurs rechargées.
       if (typeof rsSyncFontSizeVisuals === 'function') rsSyncFontSizeVisuals();
       if (typeof rsSyncMarginVisuals === 'function') rsSyncMarginVisuals();
+      try { applyReaderBrightness(); } catch (e) { /* ignore */ }
+      try { toggleReaderNavArrows(); } catch (e) { /* ignore */ }
     }
 
     function applyReaderSettings() {
@@ -15964,7 +16217,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             }
             currentSessionEndPage = getGlobalPageNumber(location.end?.cfi, location.end?.displayed?.page || location.end?.index || pageNow);
 
-            currentOpenedBook.lastCfi = location.start.cfi; currentOpenedBook.posAt = Date.now();
+            sinaNotePosition(currentOpenedBook, location.start.cfi);
 
             // Voir getSafeReadingPercent : null tant que l'index des positions n'est pas prêt (≠ 0 %).
             const pctSafe = getSafeReadingPercent(location.start.cfi);
