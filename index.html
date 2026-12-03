@@ -6622,6 +6622,18 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       window.__sinaPositionOnlySave = false;
       if (urgent) { try { writeStateSnapshot(); } catch (e) { /* ignore */ } }
     }
+    // « Continuer » comme dans Apple Livres : un livre non terminé que tu as VRAIMENT lu (une page tournée)
+    // depuis moins de 3 semaines. Au-delà, il passe tout seul dans « Précédents » ; il revient dès que tu
+    // retournes une page. Ouvrir un livre sans lire ne change rien.
+    const SINA_CONTINUE_DAYS = 21;
+    function sinaLastRead(b) { return Number(b.posAt) || Number(b.lastOpenedAt) || 0; }
+    function sinaIsInContinue(b) {
+      if (!b || b.showInRecents === false || (b.progress || 0) >= 100 || !b.lastOpenedAt) return false;
+      return Date.now() - sinaLastRead(b) < SINA_CONTINUE_DAYS * 86400000;
+    }
+    function sinaReinstateRecents(b) {
+      if (b && b.showInRecents === false && (b.progress || 0) < 100) { b.showInRecents = true; b.recentsAt = Date.now(); }
+    }
     function sinaNotePosition(b, cfi) {
       if (!b || !cfi) return;
       const changed = b.lastCfi !== cfi;
@@ -6629,7 +6641,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // Juste après l'ouverture, la mise en page peut décaler un peu le repère sans que tu aies lu :
       // on n'avance alors pas l'horodatage (sinon l'ouverture d'un livre « gagnerait » contre une vraie lecture).
       const settling = Date.now() - (window.__sinaOpenAt || 0) < 2500;
-      if (changed && !settling) { b.posAt = Date.now(); sinaSavePositionSoon(); }
+      if (changed && !settling) { b.posAt = Date.now(); sinaReinstateRecents(b); sinaSavePositionSoon(); }
     }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && sinaPosSaveTimer) sinaFlushPositionSave(true); });
     window.addEventListener('pagehide', () => { if (sinaPosSaveTimer) sinaFlushPositionSave(true); });
@@ -6647,6 +6659,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           progress: b.progress || 0,
           isFavorite: b.isFavorite || false,
           showInRecents: b.showInRecents !== false,
+          recentsAt: b.recentsAt || 0,
           notes: b.notes || [],
           bookNotes: b.bookNotes || [],
           bookmarks: b.bookmarks || [],
@@ -7342,6 +7355,23 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
     }
 
+    // Fermer un livre (ou quitter l'appli) avec la synchro automatique active : la position part tout de suite
+    // vers Dropbox au lieu d'attendre 4 s. Hors-ligne : elle reste sur l'appareil et partira au retour du réseau.
+    function sinaUploadNowIfAuto() {
+      if (!dropboxToken || !isAutoSyncOn() || !dropboxSyncSettled || navigator.onLine === false) return;
+      if (dropboxAutoBackupTimeout) clearTimeout(dropboxAutoBackupTimeout);
+      dropboxAutoBackupTimeout = setTimeout(async () => {
+        try {
+          const payload = await buildDropboxBackupPayload();
+          await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+          markSyncDone(); updateBookSyncIcons(); updateSyncButton();
+        } catch (e) { if (e && e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); } }
+      }, 200);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && window.__dropboxDirty) { try { sinaUploadNowIfAuto(); } catch (e) { /* ignore */ } }
+    });
+
     async function triggerDropboxRestore() {
       if (!dropboxToken) { await customAlert("Veuillez d'abord vous connecter à Dropbox."); return; }
       try {
@@ -7425,6 +7455,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         m.readingHistory = (m.readingHistory || []).filter((e) => !dead.has(JSON.stringify(e)));
         if (JSON.stringify(m.readingHistory) !== JSON.stringify(l.readingHistory || []) ||
             m.deletedHistory.length !== (l.deletedHistory || []).length) remoteWon++;
+        m.recentsAt = Math.max(Number(l.recentsAt) || 0, Number(r.recentsAt) || 0) || undefined;
+        if ((Number(r.recentsAt) || 0) > (Number(l.recentsAt) || 0)) m.showInRecents = r.showInRecents;
+        else if ((Number(l.recentsAt) || 0) > (Number(r.recentsAt) || 0)) m.showInRecents = l.showInRecents;
         m.hasPdf = !!(l.hasPdf || r.hasPdf);
         m.readTime = Math.max(Number(l.readTime) || 0, Number(r.readTime) || 0) || m.readTime;
         m.posAt = Math.max(Number(l.posAt) || 0, Number(r.posAt) || 0) || Math.max(Number(l.lastOpenedAt) || 0, Number(r.lastOpenedAt) || 0) || null;
@@ -7516,6 +7549,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         if (reading || Date.now() - (window.__lastSyncAt || 0) < 60000) return 'skipped';
       }
       dropboxSyncRunning = true;
+      window.__sinaSyncChanges = [];
       let status = 'ok';
       try {
         showDropboxSyncIndicator('Synchronisation…');
@@ -7540,6 +7574,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         if (data && data.library) {
           const r = mergeBackupWithLocal(data, remoteNewer);
+          try {
+            window.__sinaSyncChanges = (r.merged.library || []).filter((m) => {
+              const l = libraryBooks.find((x) => x.id === m.id);
+              return l && (l.lastCfi || null) !== (m.lastCfi || null);
+            }).map((m) => (m.title || '?') + ' → ' + Math.round(m.progress || 0) + ' %');
+          } catch (e) { window.__sinaSyncChanges = []; }
           if (remoteNewer || r.addedBooks > 0 || r.remoteWon > 0 || r.settingsRemote) {
             await applyDropboxBackupPayload(r.merged);
             if (remoteNewer && r.addedBooks === 0 && r.remoteWon === 0) localStorage.setItem('sinaread_local_timestamp', data.timestamp);
@@ -7582,7 +7622,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (btn) btn.classList.add('syncing');
       const st = await autoSyncFromDropboxOnLoad(true);
       if (btn) btn.classList.remove('syncing');
-      if (st === 'ok') { showDropboxSyncIndicator('Synchronisé'); hideDropboxSyncIndicator(1500); }
+      if (st === 'ok') {
+        const ch = window.__sinaSyncChanges || [];
+        const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+        showDropboxSyncIndicator('Synchronisé' + (ch.length ? ' — position mise à jour : ' + ch.slice(0, 3).map(esc).join(' ; ') : ''));
+        hideDropboxSyncIndicator(ch.length ? 4500 : 1500);
+      }
       else if (st === 'busy') { await customAlert("Une synchronisation est déjà en cours."); }
       else if (st === 'auth') { dropboxHandleAuthExpired(); }
       else { await customAlert("Synchronisation impossible pour le moment (hors-ligne ?). Rien n'a été perdu, réessaie plus tard."); }
@@ -8724,7 +8769,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           pdfvUpdateInfo();
           clearTimeout(pdfv.saveTimer);
           pdfv.saveTimer = setTimeout(() => {
-            pdfv.book.pdfLastPage = pdfv.curPage; pdfv.book.posAt = Date.now();
+            pdfv.book.pdfLastPage = pdfv.curPage; pdfv.book.posAt = Date.now(); sinaReinstateRecents(pdfv.book);
             if (pdfv.pdfOnly) pdfv.book.progress = Math.round(pdfv.curPage / pdfv.doc.numPages * 100);
             pdfvSave();
           }, 800);
@@ -8804,7 +8849,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const wasPrimary = pdfv && pdfv.primary;
       if (pdfv && !pdfv.primary && pdfv.book.hasPdf) pdfv.book.lastMode = 'epub'; // retour à la lecture EPUB
       if (pdfv) {
-        try { clearTimeout(pdfv.saveTimer); pdfv.book.pdfLastPage = pdfv.curPage; pdfv.book.posAt = Date.now(); if (pdfv.pdfOnly) pdfv.book.progress = Math.round(pdfv.curPage / pdfv.doc.numPages * 100); pdfvSave(); } catch (e) { /* ignore */ }
+        try { clearTimeout(pdfv.saveTimer); pdfv.book.pdfLastPage = pdfv.curPage; pdfv.book.posAt = Date.now(); sinaReinstateRecents(pdfv.book); if (pdfv.pdfOnly) pdfv.book.progress = Math.round(pdfv.curPage / pdfv.doc.numPages * 100); pdfvSave(); } catch (e) { /* ignore */ }
         try { if (pdfv.observer) pdfv.observer.disconnect(); pdfv.doc.destroy(); } catch (e) { /* ignore */ }
       }
       pdfv = null;
@@ -9726,7 +9771,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // dès qu'il a été ouvert et qu'une progression a été enregistrée,
       // qu'il ait été ajouté à la Bibliothèque ou non.
       const continueBooks = libraryBooks
-        .filter(b => b.showInRecents !== false && (b.progress || 0) < 100 && b.lastOpenedAt)
+        .filter(sinaIsInContinue)
         .sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
 
       const continueIds = new Set(continueBooks.map(b => b.id));
@@ -10233,17 +10278,23 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const loc = renditionInstance && renditionInstance.currentLocation && renditionInstance.currentLocation();
         if (!loc || !loc.start || !currentOpenedBook) return;
         const pct = getSafeReadingPercent(loc.start.cfi);
-        if (pct !== null) applyBookProgress(currentOpenedBook, pct);
+        if (pct !== null) applyBookProgress(currentOpenedBook, pct, true);
       } catch (e) { /* ignore */ }
     }
 
     /* Met à jour la progression d'un livre pendant la lecture. Si la progression atteint 100%
        automatiquement (sans passer par le menu), la date de fin est aussi enregistrée — et
        inversement, si on redescend sous 100%, la date de fin est retirée. */
-    function applyBookProgress(book, pctInt) {
+    function applyBookProgress(book, pctInt, noStamp) {
       if (!book) return;
       const wasFinished = (book.progress || 0) >= 100;
-      book.progress = pctInt; book.posAt = Date.now();
+      // L'horodatage de position ne bouge QUE si tu lis vraiment (la progression change, hors ouverture/recalcul).
+      // Sinon ouvrir un livre resté à 5 % sur le téléphone le rendait « plus récent » que ta lecture à 77 %
+      // faite sur l'autre appareil, et la synchro gardait le 5 %.
+      const settling = Date.now() - (window.__sinaOpenAt || 0) < 2500;
+      const changed = book.progress !== pctInt;
+      book.progress = pctInt;
+      if (changed && !settling && !noStamp) { book.posAt = Date.now(); sinaReinstateRecents(book); }
       if (pctInt >= 100 && !wasFinished) {
         recordBookFinished(book, new Date().toISOString().split('T')[0]);
       } else if (pctInt < 100 && wasFinished) {
@@ -10362,7 +10413,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const grid = document.getElementById('precedentsGrid');
       const continueIds = new Set(
         libraryBooks
-          .filter(b => b.showInRecents !== false && (b.progress || 0) < 100 && b.lastOpenedAt)
+          .filter(sinaIsInContinue)
           .map(b => b.id)
       );
       const prevBooks = libraryBooks
@@ -10816,7 +10867,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function removeFromRecents(bookId) {
       const book = libraryBooks.find(b => b.id === bookId);
       if (book) {
-        book.showInRecents = false;
+        book.showInRecents = false; book.recentsAt = Date.now();
         saveAppData();
         renderDashboard();
       }
@@ -15768,6 +15819,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           sessionStartTimestamp = null;
         }
         saveAppData();
+        try { sinaUploadNowIfAuto(); } catch (e) { /* ignore */ }
       }
 
       document.getElementById('reader-view').style.display = 'none';
