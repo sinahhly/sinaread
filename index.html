@@ -2854,6 +2854,67 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       pointer-events: auto;
     }
 
+    /* Bouton surligneur : l'icône seule, sans cercle autour. */
+    .reader-hud-bottom #hudSelectionMenuBtn {
+      background: transparent;
+    }
+
+    /* Croix de sortie : à droite, sans cercle, plus grande et un peu plus haut
+       (pour ne plus coller au texte). Le vide à gauche du titre a la même
+       largeur que la croix, afin que le titre reste bien centré. */
+    .reader-hud-top #hudBackBtn {
+      order: 3;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      border-radius: 50%;
+      font-size: 1.2rem;
+      position: relative;
+      top: -10px;
+      /* Effet « liquid glass » : verre dépoli translucide, reflet clair sur le
+         bord, légère ombre. */
+      background: linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.14) 55%, rgba(255,255,255,0.32) 100%);
+      -webkit-backdrop-filter: blur(14px) saturate(180%);
+      backdrop-filter: blur(14px) saturate(180%);
+      border: 1px solid rgba(255,255,255,0.6);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.85),
+                  inset 0 -1px 3px rgba(0,0,0,0.10),
+                  0 4px 14px rgba(0,0,0,0.14);
+    }
+    .reader-hud-top .hud-top-text { order: 2; }
+    .reader-hud-top .hud-top-spacer {
+      order: 1;
+      width: 44px;
+      min-width: 44px;
+    }
+
+    /* Barre de progression de lecture (à gauche de la page, activable dans
+       les réglages) : elle se remplit de haut en bas, et en mode arc-en-ciel
+       la couleur de son extrémité change au fil de la lecture. */
+    #readingProgressBar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      z-index: 35;
+      display: none;
+      pointer-events: none;
+      background: rgba(128,128,128,0.18);
+    }
+    #viewer-container.show-progress-bar #readingProgressBar { display: block; }
+    #readingProgressFill {
+      position: absolute;
+      inset: 0;
+      background: var(--rpb-color, #e53935);
+      -webkit-clip-path: inset(0 0 100% 0);
+      clip-path: inset(0 0 100% 0);
+      transition: clip-path 0.3s ease, -webkit-clip-path 0.3s ease;
+    }
+    #readingProgressBar.rainbow #readingProgressFill {
+      background: linear-gradient(to bottom, #ff3b30, #ff9500, #ffd60a, #34c759, #00c7be, #0a84ff, #bf5af2);
+    }
+
     /* ===== Menu rapide du lecteur : chaque fonctionnalité dans son propre
        bloc arrondi indépendant (plutôt qu'un unique petit menu compact),
        à la manière du menu principal d'une liseuse classique. ===== */
@@ -5157,6 +5218,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         <div id="inkCapture" aria-hidden="true"></div>
         <button class="reader-nav-arrow" id="prevPageBtn" onclick="event.stopPropagation(); prevPage();" title="Page précédente"><i class="fa-solid fa-chevron-left"></i></button>
         <button class="reader-nav-arrow" id="nextPageBtn" onclick="event.stopPropagation(); nextPage();" title="Page suivante"><i class="fa-solid fa-chevron-right"></i></button>
+        <div id="readingProgressBar" aria-hidden="true"><div id="readingProgressFill"></div></div>
         <div id="readingRulerOverlay">
           <div class="ruler-mask" id="rulerMaskTop"></div>
           <div class="ruler-mask" id="rulerMaskBottom"></div>
@@ -5815,6 +5877,25 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
               <span>Afficher les flèches pour tourner les pages</span>
               <span class="rs-switch"><input type="checkbox" id="settingShowPageArrows" onchange="toggleReaderNavArrows()"><span class="rs-slider-track"></span></span>
             </label>
+          </div>
+
+          <div class="settings-group">
+            <h4>Barre de progression</h4>
+            <label class="rs-toggle-row">
+              <span>Afficher la barre de progression (à gauche)</span>
+              <span class="rs-switch"><input type="checkbox" id="settingProgressBar" onchange="applyReadingProgressBar()"><span class="rs-slider-track"></span></span>
+            </label>
+            <div class="setting-row">
+              <span>Couleur de la barre</span>
+              <select id="settingProgressBarMode" onchange="applyReadingProgressBar()">
+                <option value="rainbow" selected>Arc-en-ciel (change en avançant)</option>
+                <option value="solid">Couleur unie</option>
+              </select>
+            </div>
+            <div class="setting-row" id="settingProgressBarColorRow" style="display:none;">
+              <span>Couleur unie</span>
+              <input type="color" id="settingProgressBarColor" value="#e53935" oninput="applyReadingProgressBar()">
+            </div>
           </div>
 
         </div>
@@ -11233,6 +11314,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           topText.textContent = 'Calcul des pages…';
         }
         bottomText.textContent = '…';
+        try { setReadingProgress(0); } catch (e) { /* ignore */ }
         return;
       }
       const total = currentBookInstance.locations.length();
@@ -11275,6 +11357,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         bottomText.textContent = `${current} sur ${total}`;
       }
 
+      try { setReadingProgress(current / total); } catch (e) { /* ignore */ }
       updateBookmarkIndicator(currentCfi);
     }
 
@@ -15999,6 +16082,35 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try { saveReaderSettingsToStorage(); } catch (e) { /* ignore */ }
     }
 
+    // ===== Barre de progression de lecture (à gauche) =====
+    // Affiche/masque la barre et applique le mode de couleur choisi
+    // (arc-en-ciel ou couleur unie), puis sauvegarde le réglage.
+    function applyReadingProgressBar() {
+      const cb = document.getElementById('settingProgressBar');
+      const mode = document.getElementById('settingProgressBarMode');
+      const col = document.getElementById('settingProgressBarColor');
+      const row = document.getElementById('settingProgressBarColorRow');
+      const container = document.getElementById('viewer-container');
+      const bar = document.getElementById('readingProgressBar');
+      if (!cb || !container || !bar) return;
+      const solid = !!mode && mode.value === 'solid';
+      container.classList.toggle('show-progress-bar', cb.checked);
+      bar.classList.toggle('rainbow', !solid);
+      bar.style.setProperty('--rpb-color', col ? col.value : '#e53935');
+      if (row) row.style.display = solid ? '' : 'none';
+      try { saveReaderSettingsToStorage(); } catch (e) { /* ignore */ }
+    }
+
+    // fraction : 0 (début du livre) → 1 (fin du livre).
+    function setReadingProgress(fraction) {
+      const fill = document.getElementById('readingProgressFill');
+      if (!fill) return;
+      const p = Math.max(0, Math.min(1, fraction || 0)) * 100;
+      const clip = 'inset(0 0 ' + (100 - p) + '% 0)';
+      fill.style.clipPath = clip;
+      fill.style.webkitClipPath = clip;
+    }
+
     // ===== Geste de luminosité : glisser verticalement sur le côté de la page =====
     // Du haut vers le bas = moins lumineux ; du bas vers le haut = plus lumineux.
     // Actif sur les deux côtés (22 % de la largeur), en lecture paginée ; ne gêne ni le tourné de page
@@ -16254,7 +16366,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       'styleItalic', 'styleUnderline', 'styleShadow', 'styleJustify',
       'styleHyphenate', 'spacePara', 'spaceLine', 'settingMarginTop',
       'settingMarginBottom', 'settingMarginLeft', 'settingMarginRight',
-      'rsBrightnessRange', 'settingShowPageArrows'
+      'rsBrightnessRange', 'settingShowPageArrows',
+      'settingProgressBar', 'settingProgressBarMode', 'settingProgressBarColor'
     ];
 
     // Ces réglages n'étaient jusqu'ici jamais sauvegardés : ils repartaient à
@@ -16293,6 +16406,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (typeof rsSyncMarginVisuals === 'function') rsSyncMarginVisuals();
       try { applyReaderBrightness(); } catch (e) { /* ignore */ }
       try { toggleReaderNavArrows(); } catch (e) { /* ignore */ }
+      try { applyReadingProgressBar(); } catch (e) { /* ignore */ }
     }
 
     function applyReaderSettings() {
