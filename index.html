@@ -4798,7 +4798,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(0,0,0,.28)), var(--sp-bg, #5a4a3a);
       box-shadow: 0 1px 3px rgba(0,0,0,.5);
     }
-    /* ===== Animation d'ouverture d'un livre : la couverture s'affiche en 3D, puis s'ouvre ===== */
+    /* ===== Animation d'ouverture / fermeture d'un livre =====
+       La couverture a EXACTEMENT le rendu des couvertures de la grille / du carrousel
+       (coins, reliure translucide, reflets, ombre), puis elle s'ouvre sur de vraies
+       lignes de texte du livre (en minuscule) — à la fermeture, le livre se referme
+       et retourne à sa place (étagère, carrousel ou grille). */
     .bko-overlay { position: fixed; inset: 0; z-index: 6000; display: flex; align-items: center; justify-content: center; background: rgba(10,10,12,0);
       -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .35s ease, backdrop-filter .35s ease, -webkit-backdrop-filter .35s ease, opacity .4s ease; }
     .bko-overlay.in { background: rgba(10,10,12,.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -4809,30 +4813,48 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       transition: transform .6s cubic-bezier(.22,1,.36,1), opacity .35s ease; }
     .bko-overlay.in .bko-book { opacity: 1; transform: translateY(0) scale(1) rotateY(-18deg) rotateX(3deg); }
     .bko-overlay.open .bko-book { transform: translateX(calc(var(--w) * .42)) scale(1.08) rotateY(-3deg) rotateX(0deg); transition: transform .95s cubic-bezier(.45,.05,.2,1); }
-    .bko-pages { position: absolute; inset: 0; border-radius: 2px 5px 5px 2px; background-color: var(--pg-bg, #f5eedb); background-image: var(--pg-img, none); background-size: cover; background-position: center;
-      box-shadow: 3px 2px 0 #e6dbbf, 5px 4px 0 #f1e8d0, 0 20px 44px rgba(0,0,0,.5); overflow: hidden; }
-    .bko-pages::before { content: ""; position: absolute; inset: 0;
-      background: repeating-linear-gradient(180deg, transparent 0 0.9em, color-mix(in srgb, var(--pg-fg, #333) 16%, transparent) 0.9em calc(0.9em + 1px), transparent calc(0.9em + 1px) 1.5em); font-size: calc(var(--w) * .05); margin: 14% 12% 12% 14%; }
-    .bko-pages::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,0) 14%); }
+    /* Une SEULE feuille sous la couverture : plus de « pages qui dépassent » ni de traits horizontaux. */
+    .bko-pages { position: absolute; inset: 0; border-radius: 2px 3px 3px 2px; background-color: var(--pg-bg, #f5eedb); background-image: var(--pg-img, none); background-size: cover; background-position: center;
+      box-shadow: 0 14px 24px -8px rgba(0,0,0,.34), 0 4px 10px -2px rgba(0,0,0,.14); overflow: hidden; }
+    .bko-pages::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.20), rgba(0,0,0,0) 12%); }
+    .bko-txt { position: absolute; top: 8%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; text-align: justify;
+      -webkit-hyphens: auto; hyphens: auto; color: var(--pg-fg, #222); font-family: var(--bko-ff, Georgia, serif); line-height: 1.5; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+    .bko-txt.on { opacity: .92; }
+    .bko-txt-r { left: 11%; right: 9%; }
+    .bko-txt-l { left: 9%; right: 11%; }
     .bko-cover { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d;
       transition: transform .95s cubic-bezier(.45,.05,.2,1); }
     .bko-overlay.open .bko-cover { transform: rotateY(-160deg); }
-    .bko-front, .bko-inside { position: absolute; inset: 0; border-radius: 2px 5px 5px 2px; overflow: hidden;
+    .bko-front, .bko-inside { position: absolute; inset: 0; border-radius: 2px 3px 3px 2px; overflow: hidden;
       backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-    .bko-front { background: var(--sp-bg, #5a4a3a); box-shadow: inset 6px 0 8px -4px rgba(0,0,0,.5); }
+    /* Même rendu que « .book-card-3d .book-cover » (grille / carrousel) */
+    .bko-front { background: var(--sp-bg, #5a4a3a);
+      box-shadow: 0 14px 24px -8px rgba(0,0,0,0.34), 0 4px 10px -2px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.12); }
     .bko-front img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .bko-front::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-      background: linear-gradient(105deg, rgba(255,255,255,.2), rgba(255,255,255,0) 38%, rgba(0,0,0,.16)); }
+    .bko-front::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7.5%; min-width: 8px; z-index: 2; pointer-events: none;
+      background: linear-gradient(to right,
+        rgba(0,0,0,0.34) 0%, rgba(255,255,255,0.34) 7%, rgba(255,255,255,0.22) 25%, rgba(0,0,0,0.04) 36%,
+        rgba(0,0,0,0.20) 50%, rgba(255,255,255,0.20) 62%, rgba(255,255,255,0.06) 82%, rgba(255,255,255,0) 100%); }
+    .bko-front::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.10); }
     .bko-fallback { display: flex; align-items: center; justify-content: center; height: 100%; padding: 16px; box-sizing: border-box;
       text-align: center; font-weight: 700; font-size: 1.05rem; color: var(--sp-fg, #fff); }
     .bko-inside { transform: rotateY(180deg); background-color: var(--pg-bg, #efe6d0); background-image: var(--pg-img, none); background-size: cover; background-position: center; }
-    .bko-inside::before { content: ""; position: absolute; inset: 0; margin: 14% 14% 12% 12%; font-size: calc(var(--w) * .05);
-      background: repeating-linear-gradient(180deg, transparent 0 0.9em, color-mix(in srgb, var(--pg-fg, #333) 16%, transparent) 0.9em calc(0.9em + 1px), transparent calc(0.9em + 1px) 1.5em); }
+    .bko-inside::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(270deg, rgba(0,0,0,.16), rgba(0,0,0,0) 16%); }
     .bko-overlay.zoom { background: var(--pg-bg, #fff); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .7s ease .1s, opacity .45s ease; }
     .bko-overlay.zoom .bko-book { transform: translateX(var(--zx, 0px)) scale(var(--zs, 1)) rotateY(0deg) rotateX(0deg); transition: transform .8s cubic-bezier(.55,0,.12,1); }
     .bko-overlay.zoom .bko-cover { transform: rotateY(-180deg); transition: transform .5s ease-out; }
     .bko-overlay.zoom .bko-pages { box-shadow: none; border-radius: 0; }
-    .bko-inside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(270deg, rgba(0,0,0,.22), rgba(0,0,0,0) 18%); }
+    /* ---- Fermeture : on repart de la page zoomée, le livre se referme puis file vers sa place ---- */
+    .bko-overlay.nt, .bko-overlay.nt * { transition: none !important; }
+    .bko-overlay.closing { cursor: pointer; }
+    .bko-overlay.closing .bko-cover { transition: transform .5s cubic-bezier(.45,.05,.2,1); }
+    .bko-overlay.closing.open .bko-book { transition: transform .55s cubic-bezier(.3,.05,.2,1); }
+    .bko-overlay.closing .bko-book { transition: transform .5s cubic-bezier(.3,.05,.2,1), opacity .35s ease; }
+    .bko-overlay.closing.in.fly { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .5s ease, backdrop-filter .5s ease, -webkit-backdrop-filter .5s ease; }
+    .bko-overlay.closing.in.fly .bko-book { transform: translate(var(--fx, 0px), var(--fy, 0px)) scale(var(--fsx, 1), var(--fsy, 1)) rotateY(var(--fry, 0deg)) rotateX(0deg);
+      transition: transform .6s cubic-bezier(.4,0,.2,1), opacity .5s ease; }
+    .bko-overlay.closing.in.fly.nofly .bko-book { opacity: 0; }
     .ssm-overlay { position: fixed; inset: 0; z-index: 5100; background: rgba(0,0,0,.18); display: flex; align-items: flex-end; justify-content: center; }
     .ssm-card {
       position: relative; width: min(100vw, 520px); max-height: 82vh; overflow-y: auto; box-sizing: border-box;
@@ -5044,6 +5066,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           </button>
           <button onclick="openShelfStyleModal(event)" id="libShelfStyleBtn">
             <span class="lib-opt-label"><i class="fa-solid fa-palette"></i> Couleurs des étagères</span>
+          </button>
+          <hr>
+          <button onclick="toggleBookAnimation(event)" id="libAnim_toggle" class="active" title="Animation du livre qui s'ouvre et se referme">
+            <span class="lib-opt-label"><i class="fa-solid fa-book-open"></i> Animation d'ouverture du livre</span>
+            <i class="fa-solid fa-check lib-opt-check"></i>
           </button>
         </div>
       </div>
@@ -11484,25 +11511,99 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
     }
 
-    // Animation d'ouverture : on montre d'abord la couverture en 3D, puis elle s'ouvre pendant que le livre se charge.
+    // ===== Animations du livre : ouverture (couverture 3D qui s'ouvre) et fermeture (le livre se referme et retourne à sa place) =====
     let __bkoBusy = false;
-    function sinaOpenBookWithAnimation(book) {
-      let reduce = false;
-      try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
-      if (reduce || __bkoBusy || typeof sinaGetDims !== 'function') { openBookReader(book); return; }
-      __bkoBusy = true;
-      let d, c, o;
-      try { d = sinaGetDims(book); c = sinaSpineColorSync(book); o = sinaOfficial(book); }
-      catch (e) { __bkoBusy = false; openBookReader(book); return; }
+    function sinaBkoUserOn() { try { return localStorage.getItem('sinaread_book_anim') !== '0'; } catch (e) { return true; } }
+    function sinaBkoEnabled() {
+      if (!sinaBkoUserOn()) return false;
+      try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) { /* ignore */ }
+      return typeof sinaGetDims === 'function';
+    }
+    function sinaBkoUpdateMenu() {
+      const b = document.getElementById('libAnim_toggle');
+      if (b) b.classList.toggle('active', sinaBkoUserOn());
+    }
+    function toggleBookAnimation(e) {
+      if (e) e.stopPropagation();
+      try { localStorage.setItem('sinaread_book_anim', sinaBkoUserOn() ? '0' : '1'); } catch (err) { /* ignore */ }
+      sinaBkoUpdateMenu();
+    }
+    document.addEventListener('DOMContentLoaded', sinaBkoUpdateMenu);
+
+    // Texte réel du livre à la position de lecture (pour dessiner de vraies lignes, en tout petit, sur les pages)
+    function sinaBkoGrabText(max, notRend) {
+      try {
+        const r = renditionInstance;
+        if (!r || r === notRend || !currentBookInstance || r.book !== currentBookInstance) return '';
+        const loc = r.location;
+        const cs = (r.getContents && r.getContents()) || [];
+        if (!cs.length) return '';
+        let c = cs[0];
+        if (loc && loc.start) { for (let i = 0; i < cs.length; i++) { if (cs[i].sectionIndex === loc.start.index) { c = cs[i]; break; } } }
+        const doc = c && c.document;
+        if (!doc || !doc.body) return '';
+        let txt = '';
+        const cfi = loc && loc.start && loc.start.cfi;
+        if (cfi) {
+          const rg = c.range(cfi);
+          if (rg) {
+            const r2 = doc.createRange();
+            r2.setStart(rg.startContainer, rg.startOffset);
+            r2.setEnd(doc.body, doc.body.childNodes.length);
+            txt = r2.toString();
+          }
+        }
+        if (!txt) txt = doc.body.innerText || doc.body.textContent || '';
+        return txt.replace(/\s+/g, ' ').trim().slice(0, max);
+      } catch (e) { return ''; }
+    }
+    function sinaBkoFillText(B, text) {
+      if (!B || !text) return;
+      const R = B.ov.querySelector('.bko-txt-r'), L = B.ov.querySelector('.bko-txt-l');
+      if (!R || !L) return;
+      let fs = 16;
+      try { fs = parseFloat(document.getElementById('fontSizeInput').value) || 16; } catch (e) { /* ignore */ }
+      const f = Math.max(2.4, fs / B.s);                         // taille à l'échelle 1 : une fois zoomée = taille réelle du lecteur
+      const lh = f * 1.5;
+      const vis = Math.min(1, window.innerHeight / (B.H * B.s));   // part de la hauteur de page visible une fois zoomé
+      const topPct = (1 - vis) / 2 * 100 + 7 * vis;
+      const lines = Math.max(4, Math.floor(B.H * vis * 0.84 / lh));
+      const perLine = B.W * 0.80 / (f * 0.48);
+      let per = Math.floor(lines * perLine * 0.92);
+      const cut = (t, n) => {                                     // coupe sur une fin de mot
+        if (t.length <= n) return t;
+        const i = t.lastIndexOf(' ', n);
+        return t.slice(0, i > n * 0.6 ? i : n);
+      };
+      let first, second;
+      if (B.landscape) { first = cut(text, per); second = cut(text.slice(first.length).trim(), per); }
+      else { first = ''; second = cut(text, per); }
+      [[L, first], [R, second]].forEach(p => {
+        const el = p[0];
+        el.textContent = p[1];
+        el.style.fontSize = f.toFixed(2) + 'px';
+        el.style.top = topPct.toFixed(1) + '%';
+        el.style.webkitLineClamp = String(lines);
+        el.style.lineClamp = String(lines);
+        if (p[1]) el.classList.add('on');
+      });
+    }
+    // Construit le livre 3D (couverture + feuille + texte) : partagé par l'ouverture et la fermeture
+    function sinaBkoBuild(book) {
+      const d = sinaGetDims(book), c = sinaSpineColorSync(book), o = sinaOfficial(book);
       const coverSrc = book.coverUrl || d.cover || '';
       let H = Math.min(window.innerHeight * 0.52, 430), W = H * (d.w / d.h);
       const maxW = Math.min(window.innerWidth * 0.58, 290);
       if (W > maxW) { W = maxW; H = W * d.h / d.w; }
+      const vw = window.innerWidth, vh = window.innerHeight, landscape = vw > vh;
+      // Zoom final : paysage / ordinateur → double page ; portrait / téléphone → une seule page.
+      const s = landscape ? Math.max(vw / (2 * W), vh / H) : Math.max(vw / W, vh / H);
       // Couleurs de page = réglages actuels du lecteur (couleur de fond, couleur du texte, image de fond éventuelle)
-      let pgBg = '#ffffff', pgFg = '#222222', pgImg = 'none';
+      let pgBg = '#ffffff', pgFg = '#222222', pgImg = 'none', ff = 'Georgia, serif';
       try {
         pgBg = document.getElementById('readerBgCol').value || pgBg;
         pgFg = document.getElementById('readerTextCol').value || pgFg;
+        ff = document.getElementById('readerFontFamily').value || ff;
         if (typeof readerBgImageUrl !== 'undefined' && readerBgImageUrl) {
           const op = parseFloat(document.getElementById('readerBgImgOpacity').value);
           const ovc = hexToRgba(pgBg, 1 - (isNaN(op) ? 0.3 : op));
@@ -11512,39 +11613,157 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const ov = document.createElement('div');
       ov.className = 'bko-overlay';
       ov.id = 'bkoOverlay';
-      ov.style.setProperty('--pg-bg', pgBg); ov.style.setProperty('--pg-fg', pgFg); ov.style.setProperty('--pg-img', pgImg);
+      ov.style.setProperty('--pg-bg', pgBg); ov.style.setProperty('--pg-fg', pgFg); ov.style.setProperty('--pg-img', pgImg); ov.style.setProperty('--bko-ff', ff);
+      const lang = sinaEsc(o.lang || 'fr');
       ov.innerHTML =
-        '<div class="bko-stage"><div class="bko-book" style="--w:' + W.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--sp-bg:' + c.bg + ';--sp-fg:' + c.fg + '">' +
-          '<div class="bko-pages"></div>' +
+        '<div class="bko-stage"><div class="bko-book" style="--w:' + W.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--sp-bg:' + c.bg + ';--sp-fg:' + c.fg +
+          ';--zs:' + s.toFixed(3) + ';--zx:' + (landscape ? s * W / 2 : 0).toFixed(1) + 'px">' +
+          '<div class="bko-pages"><div class="bko-txt bko-txt-r" lang="' + lang + '"></div></div>' +
           '<div class="bko-cover">' +
             '<div class="bko-front">' + (coverSrc ? '<img src="' + sinaEsc(coverSrc) + '" alt="" draggable="false">' : '<div class="bko-fallback">' + sinaEsc(o.title) + '</div>') + '</div>' +
-            '<div class="bko-inside"></div>' +
+            '<div class="bko-inside"><div class="bko-txt bko-txt-l" lang="' + lang + '"></div></div>' +
           '</div>' +
         '</div></div>';
+      return { ov: ov, W: W, H: H, s: s, landscape: landscape };
+    }
+
+    // Animation d'ouverture : on montre d'abord la couverture en 3D, puis elle s'ouvre pendant que le livre se charge.
+    function sinaOpenBookWithAnimation(book) {
+      if (!sinaBkoEnabled() || __bkoBusy) { openBookReader(book); return; }
+      __bkoBusy = true;
+      let B;
+      try { B = sinaBkoBuild(book); }
+      catch (e) { __bkoBusy = false; openBookReader(book); return; }
+      const ov = B.ov;
       document.body.appendChild(ov);
       let done = false;
       const finish = () => {
         if (done) return; done = true;
+        clearInterval(poll);
         ov.classList.add('out');
         setTimeout(() => { ov.remove(); __bkoBusy = false; }, 420);
       };
       requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('in')));
       let loaded = false, minElapsed = false;
       const check = () => { if (loaded && minElapsed) finish(); };
+      const prevRend = renditionInstance;
       setTimeout(() => {
         Promise.resolve().then(() => openBookReader(book)).catch(() => { }).then(() => { loaded = true; check(); });
       }, 420);
+      // Dès que le lecteur a affiché le livre, on recopie son vrai texte (minuscule) sur les pages
+      let tries = 0, filled = false;
+      const poll = setInterval(() => {
+        if (filled || done || ++tries > 40) { clearInterval(poll); return; }
+        const t = sinaBkoGrabText(7000, prevRend);
+        if (t.length > 120) { filled = true; clearInterval(poll); sinaBkoFillText(B, t); }
+      }, 150);
       setTimeout(() => ov.classList.add('open'), 700);
-      // Zoom : paysage / ordinateur → on zoome sur la double page ; portrait / téléphone → sur une seule page.
-      setTimeout(() => {
-        const vw = window.innerWidth, vh = window.innerHeight, landscape = vw > vh;
-        const s = landscape ? Math.max(vw / (2 * W), vh / H) : Math.max(vw / W, vh / H);
-        const bk = ov.querySelector('.bko-book');
-        if (bk) { bk.style.setProperty('--zs', s.toFixed(3)); bk.style.setProperty('--zx', (landscape ? s * W / 2 : 0).toFixed(1) + 'px'); }
-        ov.classList.add('zoom');
-      }, 1450);
+      setTimeout(() => ov.classList.add('zoom'), 1450);
       setTimeout(() => { minElapsed = true; check(); }, 2300);
       setTimeout(finish, 9000);   // filet de sécurité
+    }
+
+    // Où remettre le livre à la fermeture : sa case dans l'étagère, le carrousel ou la grille (sinon une carte de l'accueil)
+    function sinaBkoFindTarget(id) {
+      const e = (window.CSS && CSS.escape) ? CSS.escape(String(id)) : String(id);
+      const list = [
+        ['shelf', '.shelf-book[data-id="' + e + '"]'],
+        ['shelf', '.shelf-flat[data-id="' + e + '"]'],
+        ['card', '.book-card-3d[data-book-id="' + e + '"] .book-cover'],
+        ['card', '#ccard_' + e + ' .continue-card-cover'],
+        ['card', '#pcard_' + e + ' .prev-card-cover']
+      ];
+      for (let i = 0; i < list.length; i++) {
+        const els = document.querySelectorAll(list[i][1]);
+        for (let j = 0; j < els.length; j++) {
+          const el = els[j];
+          if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 2 && r.height > 2) return { el: el, kind: list[i][0] };
+        }
+      }
+      return null;
+    }
+    function sinaBkoRevealTarget(t) {
+      try {
+        const r = t.el.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight || r.left < 0 || r.right > window.innerWidth) {
+          t.el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    // Animation de fermeture : le livre (page zoomée) se referme, puis retourne sur l'étagère / le carrousel / la grille.
+    function sinaCloseBookWithAnimation(book) {
+      __bkoBusy = true;
+      let coreDone = false, finished = false, target = null, prevVis = '';
+      const timers = [];
+      const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+      const runCore = () => { if (coreDone) return; coreDone = true; try { closeReaderCore(); } catch (e) { console.error(e); } };
+      let B;
+      try { B = sinaBkoBuild(book); } catch (e) { __bkoBusy = false; runCore(); return; }
+      const ov = B.ov;
+      const txt = sinaBkoGrabText(7000);                     // à prendre AVANT de fermer le lecteur
+      const end = () => {
+        if (finished) return; finished = true;
+        timers.forEach(clearTimeout);
+        runCore();
+        if (target) { try { target.el.style.visibility = prevVis; } catch (e) { /* ignore */ } }
+        ov.remove(); __bkoBusy = false;
+      };
+      try {
+        ov.classList.add('in', 'open', 'zoom', 'closing', 'nt');
+        ov.style.opacity = '0';
+        document.body.appendChild(ov);
+        sinaBkoFillText(B, txt);
+        ov.querySelectorAll('.bko-txt').forEach(el => { el.style.transition = 'none'; });
+        void ov.offsetWidth;
+        ov.classList.remove('nt');
+        ov.style.transition = 'opacity .2s ease';
+        requestAnimationFrame(() => { ov.style.opacity = '1'; });
+      } catch (e) { try { ov.remove(); } catch (e2) { /* ignore */ } __bkoBusy = false; runCore(); return; }
+      ov.addEventListener('click', end);                      // un toucher = on saute l'animation
+      // 1) le lecteur se ferme sous le voile, on repère la place du livre
+      later(() => {
+        runCore();
+        ov.style.transition = ''; ov.style.opacity = '';
+        target = sinaBkoFindTarget(book.id);
+        if (target) {
+          sinaBkoRevealTarget(target);
+          prevVis = target.el.style.visibility || '';
+          target.el.style.visibility = 'hidden';
+        }
+      }, 230);
+      // 2) la double page se dézoome, 3) la couverture se referme
+      later(() => ov.classList.remove('zoom'), 300);
+      later(() => ov.classList.remove('open'), 880);
+      // 4) le livre fermé retourne à sa place
+      later(() => {
+        let t = target;
+        if (t) { const g = sinaBkoFindTarget(book.id); if (g) { if (g.el !== t.el) { t.el.style.visibility = prevVis; g.el.style.visibility = 'hidden'; } t = target = g; } }
+        const bk = ov.querySelector('.bko-book');
+        if (t && bk) {
+          const r = t.el.getBoundingClientRect();
+          const vw = window.innerWidth, vh = window.innerHeight;
+          let sx = r.width / B.W, sy = r.height / B.H, ry = 0;
+          if (t.kind === 'shelf') { sx = sy = r.height / B.H; ry = 78; }   // sur l'étagère : le livre se tourne et montre sa tranche
+          else {
+            const car = t.el.closest && t.el.closest('.lib-carousel > .book-card-3d');   // carrousel : la carte est inclinée / réduite selon sa place
+            const m = car && /rotateY\((-?[\d.]+)deg\)/.exec(car.style.transform || '');
+            if (m) { ry = parseFloat(m[1]); sx = sy = r.height / B.H; }
+          }
+          bk.style.setProperty('--fx', (r.left + r.width / 2 - vw / 2).toFixed(1) + 'px');
+          bk.style.setProperty('--fy', (r.top + r.height / 2 - vh / 2).toFixed(1) + 'px');
+          bk.style.setProperty('--fsx', sx.toFixed(4)); bk.style.setProperty('--fsy', sy.toFixed(4));
+          bk.style.setProperty('--fry', ry + 'deg');
+        } else {
+          bk && bk.style.setProperty('--fsx', '0.9'); bk && bk.style.setProperty('--fsy', '0.9');
+          ov.classList.add('nofly');
+        }
+        ov.classList.add('fly');
+      }, 1450);
+      later(end, 2120);
+      later(end, 6000);                                       // filet de sécurité
     }
 
     function openBookById(id) {
@@ -16729,6 +16948,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
 
     function closeReader() {
+      if (!__bkoBusy && currentOpenedBook && sinaBkoEnabled()) { sinaCloseBookWithAnimation(currentOpenedBook); return; }
+      closeReaderCore();
+    }
+    function closeReaderCore() {
       try { sinaClearReadingAnchor(); } catch (e) {}
       try { toggleInkMode(false); } catch (e) {}
       if (goalCheckIntervalId) { clearInterval(goalCheckIntervalId); goalCheckIntervalId = null; }
@@ -20135,6 +20358,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
 
     function updateLibrarySortMenuActive() {
+      try { sinaBkoUpdateMenu(); } catch (e) { /* ignore */ }
       ['grid', 'carousel', 'shelf'].forEach(m => {
         const vb = document.getElementById('libView_' + m);
         if (vb) vb.classList.toggle('active', m === libraryViewMode);
