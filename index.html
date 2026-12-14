@@ -4740,6 +4740,19 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
     .lib-carousel .book-cover { width: 100%; }
     .lib-carousel .book-progress-container { width: 100%; }
+    /* Carrousel 3D : chaque livre a une vraie épaisseur. Au centre on ne voit que la couverture de face ; en se tournant, les livres
+       des côtés laissent voir leur tranche (dos coloré à gauche, bord des pages à droite). L'opacité est portée par chaque face
+       (--car-o) car une opacité sur la carte aplatirait la 3D. */
+    .lib-carousel > .book-card-3d { transform-style: preserve-3d; opacity: 1 !important; }
+    .lib-carousel > .book-card-3d .book-cover-wrapper { transform-style: preserve-3d; }
+    .lib-carousel > .book-card-3d .book-cover, .lib-carousel > .book-card-3d .book-progress-container { opacity: var(--car-o, 1); }
+    .car-face { position: absolute; top: 0; bottom: 0; width: var(--cd, 20px); pointer-events: none; backface-visibility: hidden; -webkit-backface-visibility: hidden; opacity: var(--car-o, 1); }
+    .car-spine { left: calc(var(--cd, 20px) * -1); transform-origin: right center; transform: rotateY(-90deg); border-radius: 2px 0 0 2px;
+      display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--sp-fg, #fff);
+      background-color: var(--sp-bg, #5a4a3a); background-image: var(--sp-shade), var(--sp-acc, linear-gradient(transparent, transparent)); background-blend-mode: multiply, normal; }
+    .car-spine span { writing-mode: vertical-rl; font-weight: 700; font-size: 10px; line-height: 1.1; max-height: 86%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .car-pages { left: 100%; transform-origin: left center; transform: rotateY(90deg); border-radius: 0 2px 2px 0;
+      background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,0) 35%, rgba(0,0,0,.16)), repeating-linear-gradient(90deg, #f6efdc 0 1.3px, #ddd1b2 1.3px 2.6px); }
     .lib-carousel > .lib-car-add { width: 170px; height: 250px; align-self: flex-start; }
     .lib-car-btn {
       position: absolute; top: 40%; width: 48px; height: 48px; border-radius: 50%;
@@ -4932,16 +4945,21 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         linear-gradient(110deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,.12) 100%);
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -1px 0 rgba(0,0,0,0.18), inset -1px 0 0 rgba(0,0,0,0.10); }
     .bko-overlay.cm .bko-front { box-shadow: 0 22px 30px -10px rgba(0,0,0,0.55), 0 6px 12px -2px rgba(0,0,0,0.25), 0 0 0 0.5px rgba(0,0,0,0.25); }
+    /* Barre de chargement SEULE (animation du livre décochée) : uniquement la couverture de face, bien droite, avec exactement
+       le rendu de la grille / du carrousel (reliure, ombre) — ni tranche, ni dos, ni épaisseur. */
+    .bko-overlay.cm:not(.cm3d) .bko-back, .bko-overlay.cm:not(.cm3d) .bko-spine, .bko-overlay.cm:not(.cm3d) .bko-edge,
+    .bko-overlay.cm:not(.cm3d) .bko-top, .bko-overlay.cm:not(.cm3d) .bko-bot, .bko-overlay.cm:not(.cm3d) .bko-pages { display: none; }
+    .bko-overlay.cm:not(.cm3d) .bko-front { box-shadow: 0 14px 24px -8px rgba(0,0,0,0.34), 0 4px 10px -2px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.12); }
+    .bko-overlay.cm:not(.cm3d) .bko-front::after { background: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.10); }
+    .bko-overlay.cm:not(.cm3d) .bko-lit { display: none; }
     /* zoom final : la couverture grossit droit vers nous puis s'efface, le lecteur apparaît dessous */
     .bko-overlay.cm.cz { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .7s ease .1s, backdrop-filter .7s ease .1s, -webkit-backdrop-filter .7s ease .1s, opacity .4s ease; }
     .bko-overlay.cm.cz .bko-book { transform: translateY(0) scale(var(--cz, 2)) rotateY(0deg) rotateX(0deg); opacity: 0; transition: transform .8s cubic-bezier(.55,0,.2,1), opacity .45s ease .3s; }
     .bko-overlay.cz .bko-shadow { opacity: 0; }
-    .bko-load-bar { width: 100%; height: 9px; border-radius: 999px; overflow: hidden; background: linear-gradient(180deg, rgba(0,0,0,.42), rgba(255,255,255,.16));
-      box-shadow: inset 0 2px 3px rgba(0,0,0,.55), inset 0 -1px 1px rgba(255,255,255,.12), 0 1px 0 rgba(255,255,255,.28), 0 8px 14px -6px rgba(0,0,0,.6); }
-    .bko-load-bar i { display: block; position: relative; height: 100%; width: 0; border-radius: inherit; transition: width .35s ease-out;
-      background: linear-gradient(180deg, #ffffff 0%, #f1f1f1 48%, #c9c9c9 100%);
-      box-shadow: 0 0 10px rgba(255,255,255,.55), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.25); }
-    .bko-load-bar i::after { content: ''; position: absolute; left: 3px; right: 3px; top: 1px; height: 38%; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,0)); }
+    /* Barre de chargement : très fine, sobre */
+    .bko-load-bar { width: 100%; height: 3px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.22); box-shadow: none; }
+    .bko-load-bar i { display: block; position: relative; height: 100%; width: 0; border-radius: inherit; transition: width .35s ease-out; background: #fff; box-shadow: none; }
+    .bko-load-bar i::after { display: none; }
     .bko-overlay.open .bko-load, .bko-overlay.zoom .bko-load { opacity: 0; }
     .bko-overlay.nt, .bko-overlay.nt * { transition: none !important; }
     .bko-overlay.closing { cursor: pointer; }
@@ -20173,6 +20191,24 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function renderLibraryCarousel(grid, books) {
       grid.className = 'lib-carousel';
       books.forEach(book => grid.insertAdjacentHTML('beforeend', createBookCardHtml(book, 'library')));
+      books.forEach(book => {
+        try {
+          const card = document.getElementById('card_library_' + book.id);
+          const wr = card && card.querySelector('.book-cover-wrapper');
+          if (!wr || wr.querySelector('.car-face')) return;
+          const d = sinaGetDims(book);
+          const D = Math.max(12, Math.min(34, Math.round(170 * (d.t || 2.5) / (d.w || 13) * 0.55)));
+          card.style.setProperty('--cd', D + 'px');
+          const o = sinaOfficial(book);
+          const sp = document.createElement('div'); sp.className = 'car-face car-spine';
+          if (D >= 18) { const t = document.createElement('span'); t.textContent = o.title || book.title || ''; sp.appendChild(t); }
+          const pg = document.createElement('div'); pg.className = 'car-face car-pages';
+          wr.appendChild(sp); wr.appendChild(pg);
+          const setC = c => { if (!c) return; card.style.setProperty('--sp-bg', c.bg); card.style.setProperty('--sp-fg', c.fg); card.style.setProperty('--sp-acc', sinaSpineAcc(c)); };
+          setC(sinaSpineColorSync(book));
+          sinaComputeSpineColor(book).then(setC).catch(() => { });
+        } catch (e) { /* ignore */ }
+      });
       grid.insertAdjacentHTML('beforeend', '<div class="collection-tile lib-car-add" onclick="openAddBookImportModal()"><i class="fa-solid fa-plus"></i><span>Ajouter un livre</span></div>');
       let wrap = grid.parentElement;
       if (!wrap.classList.contains('lib-car-wrap')) {
@@ -20209,7 +20245,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const ad = Math.min(Math.abs(d), 3);
         const rot = Math.max(-1, Math.min(1, d)) * -28;
         it.style.transform = 'translateZ(' + (-ad * 40) + 'px) rotateY(' + rot + 'deg) scale(' + (1 - 0.1 * ad) + ')';
-        it.style.opacity = String(Math.max(0.35, 1 - 0.2 * ad));
+        const op = String(Math.max(0.35, 1 - 0.2 * ad));
+        if (it.classList.contains('lib-car-add')) it.style.opacity = op; else it.style.setProperty('--car-o', op);
       });
     }
 
