@@ -4791,7 +4791,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       position: relative; flex: 0 0 auto; box-sizing: border-box; cursor: pointer; overflow: hidden;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
       padding: 12px 0; color: var(--sp-fg, #fff); border-radius: 2px 2px 1px 1px;
-      background-color: var(--sp-bg, #5a4a3a); background-image: var(--sp-shade); background-blend-mode: multiply;
+      background-color: var(--sp-bg, #5a4a3a); background-image: var(--sp-shade), var(--sp-acc, linear-gradient(transparent, transparent)); background-blend-mode: multiply, normal;
       box-shadow: 1px 0 3px rgba(0,0,0,.45); transition: transform .15s ease;
     }
     .shelf-book:hover { transform: translateY(-9px); }
@@ -4815,13 +4815,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
        À la fermeture il se referme puis retourne à sa place (étagère, carrousel ou grille). */
     .bko-overlay { position: fixed; inset: 0; z-index: 6000; display: flex; align-items: center; justify-content: center; background: rgba(10,10,12,0);
       -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .35s ease, backdrop-filter .35s ease, -webkit-backdrop-filter .35s ease, opacity .4s ease; }
-    .bko-overlay.in { background: rgba(10,10,12,.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .bko-overlay.in { background: rgba(10,10,12,.72); }
     .bko-overlay.out { opacity: 0; }
     .bko-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; perspective: 1400px; }
     /* Ombrage « multiplicatif » de la tranche : il assombrit sur les bords SANS changer la teinte,
        et au centre il laisse la couleur EXACTE de la couverture (même rendu sur l'étagère et dans l'animation). */
     :root { --sp-shade: linear-gradient(90deg, rgb(208,208,208) 0%, rgb(244,244,244) 13%, rgb(255,255,255) 38%, rgb(255,255,255) 64%, rgb(232,232,232) 88%, rgb(214,214,214) 100%); }
-    .bko-book { position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; opacity: 0;
+    .bko-book { position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; opacity: 0; will-change: transform;
       transform: translateY(18px) scale(.9) rotateY(42deg) rotateX(-10deg);
       transition: transform .7s cubic-bezier(.22,1,.36,1), opacity .35s ease; }
     .bko-overlay.in .bko-book { opacity: 1; transform: translateY(0) scale(1) rotateY(30deg) rotateX(-8deg); }
@@ -4841,7 +4841,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bko-spine { top: 0; height: 100%; width: var(--d); left: calc(var(--d) / -2); transform: rotateY(-90deg); border-radius: 2px 2px 1px 1px;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--u) * 12) 0;
       color: var(--sp-fg, #fff); font-size: calc(var(--sfs) * var(--u));
-      background-color: var(--sp-bg); background-image: var(--sp-shade); background-blend-mode: multiply; transition: background-color .35s ease; }
+      background-color: var(--sp-bg); background-image: var(--sp-shade), var(--sp-acc, linear-gradient(transparent, transparent)); background-blend-mode: multiply, normal; transition: background-color .35s ease; }
     .bko-spine::before, .bko-spine::after { content: ""; position: absolute; left: 0; right: 0; height: calc(var(--u) * 2); background: rgba(255,255,255,.35); }
     .bko-spine::before { top: calc(var(--u) * 6); }
     .bko-spine::after { bottom: calc(var(--u) * 6); }
@@ -4921,12 +4921,27 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       opacity: 0; pointer-events: none; transition: opacity .4s ease; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.45); font-size: .78rem; letter-spacing: .2px; }
     .bko-load.on { opacity: 1; }
     .bko-overlay.cm:not(.open) .bko-book { transform: translateY(0) scale(1) rotateY(0deg) rotateX(0deg); }
+    /* Animation du livre cochée EN PLUS : vrai livre en 3D (tranche, dos, épaisseur) pendant le chargement */
+    .bko-overlay.cm.cm3d:not(.open) .bko-book { transform: translateY(0) scale(1) rotateY(26deg) rotateX(-7deg); }
+    /* Relief de la couverture (reliure, creux de charnière, volume) : calques visibles aussi sur les couvertures CLAIRES,
+       où le voile noir/blanc de la grille s'annule presque. Rendu identique sur toutes les couleurs. */
+    .bko-front::after { background:
+        linear-gradient(to right, rgba(0,0,0,0) 6.5%, rgba(0,0,0,.30) 8.4%, rgba(0,0,0,.10) 10.5%, rgba(0,0,0,0) 14%),
+        linear-gradient(to right, rgba(0,0,0,.22) 0%, rgba(0,0,0,0) 2.4%),
+        linear-gradient(to left, rgba(0,0,0,.16) 0%, rgba(0,0,0,0) 4%),
+        linear-gradient(110deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,.12) 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -1px 0 rgba(0,0,0,0.18), inset -1px 0 0 rgba(0,0,0,0.10); }
+    .bko-overlay.cm .bko-front { box-shadow: 0 22px 30px -10px rgba(0,0,0,0.55), 0 6px 12px -2px rgba(0,0,0,0.25), 0 0 0 0.5px rgba(0,0,0,0.25); }
     /* zoom final : la couverture grossit droit vers nous puis s'efface, le lecteur apparaît dessous */
     .bko-overlay.cm.cz { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .7s ease .1s, backdrop-filter .7s ease .1s, -webkit-backdrop-filter .7s ease .1s, opacity .4s ease; }
     .bko-overlay.cm.cz .bko-book { transform: translateY(0) scale(var(--cz, 2)) rotateY(0deg) rotateX(0deg); opacity: 0; transition: transform .8s cubic-bezier(.55,0,.2,1), opacity .45s ease .3s; }
     .bko-overlay.cz .bko-shadow { opacity: 0; }
-    .bko-load-bar { width: 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,.28); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
-    .bko-load-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: #fff; transition: width .35s ease-out; }
+    .bko-load-bar { width: 100%; height: 9px; border-radius: 999px; overflow: hidden; background: linear-gradient(180deg, rgba(0,0,0,.42), rgba(255,255,255,.16));
+      box-shadow: inset 0 2px 3px rgba(0,0,0,.55), inset 0 -1px 1px rgba(255,255,255,.12), 0 1px 0 rgba(255,255,255,.28), 0 8px 14px -6px rgba(0,0,0,.6); }
+    .bko-load-bar i { display: block; position: relative; height: 100%; width: 0; border-radius: inherit; transition: width .35s ease-out;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f1f1 48%, #c9c9c9 100%);
+      box-shadow: 0 0 10px rgba(255,255,255,.55), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.25); }
+    .bko-load-bar i::after { content: ''; position: absolute; left: 3px; right: 3px; top: 1px; height: 38%; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,0)); }
     .bko-overlay.open .bko-load, .bko-overlay.zoom .bko-load { opacity: 0; }
     .bko-overlay.nt, .bko-overlay.nt * { transition: none !important; }
     .bko-overlay.closing { cursor: pointer; }
@@ -4989,7 +5004,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bv3d-front .bv3d-fallback { display: flex; align-items: center; justify-content: center; height: 100%; padding: 14px; font-weight: 700; color: var(--sp-fg); }
     .bv3d-back { width: var(--w); height: var(--h); transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); background: var(--sp-bg); color: var(--sp-fg); padding: 14px 12px; text-align: left; font-size: 11px; line-height: 1.4; }
     .bv3d-back b { display: block; font-size: 12px; margin-bottom: 6px; }
-    .bv3d-spine { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); background-color: var(--sp-bg); background-image: var(--sp-shade); background-blend-mode: multiply; color: var(--sp-fg); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+    .bv3d-spine { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); background-color: var(--sp-bg); background-image: var(--sp-shade), var(--sp-acc, linear-gradient(transparent, transparent)); background-blend-mode: multiply, normal; color: var(--sp-fg); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
     .bv3d-spine span { writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 90%; }
     .bv3d-pages { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); background: repeating-linear-gradient(90deg, #f6efdc 0 1px, #e4d9bd 1px 2px); }
     .bv3d-top { width: var(--w); height: var(--d); top: calc((var(--h) - var(--d)) / 2); transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); background: repeating-linear-gradient(180deg, #f6efdc 0 1px, #e4d9bd 1px 2px); }
@@ -11964,7 +11979,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const lang = sinaEsc(o.lang || '');
       ov.innerHTML =
         '<div class="bko-stage"><div class="bko-book" style="--w:' + W.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--d:' + D.toFixed(1) + 'px;--u:' + (1 / sShelf).toFixed(4) + 'px;--sfs:' + sfs +
-          ';--sp-bg:' + c.bg + ';--sp-top:' + (c.top || c.bg) + ';--sp-bot:' + (c.bot || c.bg) + ';--sp-fg:' + c.fg +
+          sinaSpineVars(c) +
           ';--zr:' + zr.toFixed(2) + 'px;--zc:' + zc.toFixed(2) + 'px;--ls:' + Ls.toFixed(2) + 'px;--ec:' + ec.toFixed(2) + 'px;--ek:' + ek.toFixed(4) + ';--os:' + osc.toFixed(3) + ';--zs:' + sCss.toFixed(4) + ';--zx:' + (landscape ? sCss * W / 2 : 0).toFixed(1) + 'px">' +
           '<div class="bko-shadow"></div>' +
           '<div class="bko-face bko-back"></div>' +
@@ -11982,7 +11997,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try {
         sinaComputeSpineColor(book).then(cc => {
           const bk = ov.querySelector('.bko-book'); if (!bk || !cc) return;
-          bk.style.setProperty('--sp-bg', cc.bg); bk.style.setProperty('--sp-top', cc.top || cc.bg); bk.style.setProperty('--sp-bot', cc.bot || cc.bg); bk.style.setProperty('--sp-fg', cc.fg);
+          bk.style.setProperty('--sp-bg', cc.bg); bk.style.setProperty('--sp-top', cc.top || cc.bg); bk.style.setProperty('--sp-bot', cc.bot || cc.bg); bk.style.setProperty('--sp-fg', cc.fg); bk.style.setProperty('--sp-acc', sinaSpineAcc(cc));
         });
       } catch (e) { /* ignore */ }
       return { ov: ov, W: W, H: H, D: D, s: sT, landscape: landscape, lang: lang, book: book };
@@ -11996,7 +12011,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // On attend (très brièvement) la vraie couleur de la tranche : sans elle, la tranche changerait de couleur en plein vol
       let started = false;
       const go = () => { if (started) return; started = true; sinaOpenBookRun(book); };
-      try { Promise.race([sinaComputeSpineColor(book).catch(() => null), new Promise(r => setTimeout(r, 280))]).then(go, go); }
+      if (sinaSpineGet(book)) { go(); return; }   // couleur déjà connue : on démarre tout de suite
+      try { Promise.race([sinaComputeSpineColor(book).catch(() => null), new Promise(r => setTimeout(r, 120))]).then(go, go); }
       catch (e) { go(); }
     }
     function sinaOpenBookRun(book) {
@@ -12005,14 +12021,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       catch (e) { __bkoBusy = false; openBookReader(book); return; }
       const ov = B.ov;
       const coverMode = sinaBkoStyle() === 'cover';
-      if (coverMode) ov.classList.add('cm');   // couverture bien droite, de face (comme en grille), sans tranche ni dos
+      const tilt3d = coverMode && sinaBkoUserOn();
+      if (coverMode) ov.classList.add('cm');
+      if (tilt3d) ov.classList.add('cm3d');   // couverture bien droite, de face (comme en grille), sans tranche ni dos
       let target = null, prevVis = '';
       try { target = sinaBkoFindTarget(book.id); if (target) sinaBkoRevealTarget(target); } catch (e) { target = null; }
       document.body.appendChild(ov);
       let ld = null;
       if (coverMode) {
         ld = document.createElement('div'); ld.className = 'bko-load';
-        ld.style.top = Math.round(window.innerHeight / 2 + B.H / 2 + 46) + 'px';
+        ld.style.top = Math.round(window.innerHeight / 2 + B.H / 2 + 54) + 'px';
         ld.innerHTML = '<div class="bko-load-bar"><i></i></div><span>Ouverture du livre…</span>';
         ov.appendChild(ld);
       }
@@ -12021,7 +12039,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const bk = ov.querySelector('.bko-book'), stage = ov.querySelector('.bko-stage');
       if (target && bk && stage && bk.animate) {
         try {
-          const plan = sinaBkoFlyPlan(B, target, coverMode ? 0 : null, coverMode ? 0 : null);
+          const plan = sinaBkoFlyPlan(B, target, coverMode ? (tilt3d ? 26 : 0) : null, coverMode ? (tilt3d ? -7 : 0) : null);
           prevVis = target.el.style.visibility || '';
           target.el.style.visibility = 'hidden';
           ov.classList.add('flyin');
@@ -12048,7 +12066,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const prevRend = renditionInstance;
       setTimeout(() => {
         Promise.resolve().then(() => openBookReader(book)).catch(() => { }).then(() => { loaded = true; check(); });
-      }, flew ? 620 : 420);
+      }, coverMode ? (flew ? 880 : 380) : (flew ? 620 : 420));   // en mode couverture : on charge APRÈS le vol d'entrée (sinon saccades)
       // Dès que le lecteur a affiché le livre, on recopie son vrai texte sur les pages
       let tries = 0, filled = false;
       const poll = coverMode ? 0 : setInterval(() => {
@@ -12072,8 +12090,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       setTimeout(() => {   // léger balancement de la couverture pendant l'attente
         try {
           wobble = bk.animate([
-            { transform: 'translateY(0) scale(1) rotateY(0deg) rotateX(0deg)' },
-            { transform: 'translateY(-5px) scale(1.015) rotateY(0deg) rotateX(0deg)' }
+            { transform: 'translateY(0) scale(1) rotateY(' + (tilt3d ? 18 : 0) + 'deg) rotateX(' + (tilt3d ? -6 : 0) + 'deg)' },
+            { transform: 'translateY(' + (tilt3d ? -6 : -5) + 'px) scale(1.015) rotateY(' + (tilt3d ? 32 : 0) + 'deg) rotateX(' + (tilt3d ? -8 : 0) + 'deg)' }
           ], { duration: 2200, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
         } catch (e) { wobble = null; }
       }, flew ? 900 : 760);
@@ -12086,13 +12104,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           // Pas de livre qui s'ouvre : la couverture zoome droit vers nous (comme si on entrait dans la page) et laisse place au lecteur
           ov.style.setProperty('--cz', (Math.max(window.innerWidth / B.W, window.innerHeight / B.H) * 1.12).toFixed(3));
           ov.classList.add('cz');
-          setTimeout(() => { minElapsed = true; check(); }, 950);
-        }, 420);
+          setTimeout(() => { minElapsed = true; check(); }, 820);
+        }, 220);
       };
       const tick = setInterval(() => {
         if (done) { clearInterval(tick); return; }
         const el = Date.now() - t0;
-        const ready = loaded && el > 1700 && (locationsReady || !currentBookInstance || el > 20000);
+        const ready = loaded && el > 1250 && (locationsReady || !currentBookInstance || el > 4500);
         if (ready) { proceed(); return; }
         // pas de vrai pourcentage disponible : la barre avance par étapes (ouverture → calcul des pages) et ralentit vers la fin
         if (!loaded) { pct += (38 - pct) * 0.06; ldTxt.textContent = 'Ouverture du livre…'; }
@@ -20526,7 +20544,6 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
                       officialTitle: officialTitle, officialAuthor: officialAuthor, lang: lang, cover: cover,
                       src: found ? 'online' : 'estimate', ts: Date.now() };
         sinaDimsStore()[book.id] = out; sinaSaveDims();
-        if (!book.coverUrl && out.cover) delete __spineColors[book.id];
         return out;
       })();
       __dimsInflight[book.id] = p;
@@ -20536,11 +20553,53 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     // ---- Couleur de la tranche (couleur dominante de la couverture, sauf choix de l'utilisateur) ----
     const __spineColors = {};
+    const __spineInflight = {};
+    const SINA_SPINE_KEY = 'sinaread_spine_colors_v4';
+    let __spineStore = null;
+    function sinaSpineStore() {
+      if (!__spineStore) { try { __spineStore = JSON.parse(localStorage.getItem(SINA_SPINE_KEY) || '{}') || {}; } catch (e) { __spineStore = {}; } }
+      return __spineStore;
+    }
+    let __spineSaveT = 0;
+    function sinaSpineSave() {
+      clearTimeout(__spineSaveT);
+      __spineSaveT = setTimeout(() => { try { localStorage.setItem(SINA_SPINE_KEY, JSON.stringify(sinaSpineStore())); } catch (e) { /* ignore */ } }, 600);
+    }
+    function sinaSpineSrc(book) { return book.coverUrl || (sinaDimsStore()[book.id] || {}).cover || ''; }
+    function sinaSpineSig(book) { const u = sinaSpineSrc(book); return u ? u.length + ':' + u.slice(-32) : ''; }
+    // Couleur déjà connue (mémoire, puis stockage) : la première image affichée a donc DÉJÀ la bonne couleur (plus de changement après coup)
+    function sinaSpineGet(book) {
+      const sig = sinaSpineSig(book);
+      const m = __spineColors[book.id];
+      if (m && m.sig === sig) return m;
+      const st = sinaSpineStore()[book.id];
+      if (st && st.sig === sig && st.sig && st.bg) { __spineColors[book.id] = st; return st; }
+      return null;
+    }
     function sinaHashColor(book) {
       const hue = sinaHash(book.title || book.id) % 360;
       return { bg: 'hsl(' + hue + ',38%,32%)', fg: '#fff' };
     }
-    function sinaSpineColorSync(book) { return __spineColors[book.id] || sinaHashColor(book); }
+    function sinaSpineColorSync(book) { return sinaSpineGet(book) || sinaHashColor(book); }
+    // Touches secondaires : petites bandes de 1 à 2 couleurs de la couverture, en haut et en bas de la tranche
+    function sinaSpineAcc(c) {
+      const p = c && c.prof;
+      if (!p || p.length < 2) return 'linear-gradient(transparent,transparent)';
+      const n = p.length;
+      return 'linear-gradient(180deg,' + p[0] + ' 0%,' + p.map((col, i) => col + ' ' + ((i + 0.5) / n * 100).toFixed(1) + '%').join(',') + ',' + p[n - 1] + ' 100%)';
+    }
+    function sinaSpineVars(c) {
+      return ';--sp-bg:' + c.bg + ';--sp-top:' + (c.top || c.bg) + ';--sp-bot:' + (c.bot || c.bg) + ';--sp-fg:' + c.fg + ';--sp-acc:' + sinaSpineAcc(c);
+    }
+    (function sinaSpineWarmup() {
+      const run = async () => {
+        try {
+          const list = (typeof libraryBooks !== 'undefined' && libraryBooks) ? libraryBooks.slice() : [];
+          for (const b of list) { if (!sinaSpineGet(b)) { await sinaComputeSpineColor(b); await new Promise(r => setTimeout(r, 40)); } }
+        } catch (e) { /* ignore */ }
+      };
+      window.addEventListener('load', () => { setTimeout(run, 1200); setTimeout(run, 6000); });
+    })();
     function sinaSpineFromAccents(acc) {
       const c = acc.c1;
       const col = 'hsl(' + Math.round(c.h) + ',' + Math.round(c.s * 100) + '%,' + Math.round(c.l * 100) + '%)';
@@ -20591,7 +20650,24 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
             const col = 'rgb(' + r + ',' + g + ',' + b + ')';
             const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-            resolve({ bg: col, top: col, bot: col, fg: lum > 0.6 ? '#222' : '#fff' });
+            // Profil vertical de la couverture : la tranche prolonge l'illustration (comme un vrai livre), en très doux.
+            // Chaque tranche horizontale de la couverture donne sa couleur moyenne, en favorisant ce qui se distingue de la couleur principale.
+            let prof = [];
+            try {
+              const NB = 8, rows = S / NB;
+              for (let i = 0; i < NB; i++) {
+                let wr = 0, wg = 0, wb = 0, w = 0;
+                for (let y = Math.floor(i * rows); y < Math.floor((i + 1) * rows); y++) for (let x = 0; x < S; x++) {
+                  const k = (y * S + x) * 4; if (px[k + 3] < 200) continue;
+                  const d = Math.hypot(px[k] - r, px[k + 1] - g, px[k + 2] - b), wt = 1 + 3 * Math.min(1, d / 120);
+                  wr += px[k] * wt; wg += px[k + 1] * wt; wb += px[k + 2] * wt; w += wt;
+                }
+                if (!w) { prof.push(col); continue; }
+                const M = 0.58;   // 58 % couleur principale + 42 % couleur de la bande
+                prof.push('rgb(' + Math.round(r * M + wr / w * (1 - M)) + ',' + Math.round(g * M + wg / w * (1 - M)) + ',' + Math.round(b * M + wb / w * (1 - M)) + ')');
+              }
+            } catch (e) { prof = []; }
+            resolve({ bg: col, top: col, bot: col, fg: lum > 0.6 ? '#222' : '#fff', prof: prof });
           } catch (e) { resolve(null); }
         };
         img.onerror = () => resolve(null);
@@ -20599,14 +20675,27 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       });
     }
     function sinaComputeSpineColor(book) {
-      if (__spineColors[book.id]) return Promise.resolve(__spineColors[book.id]);
+      const got = sinaSpineGet(book);
+      if (got) return Promise.resolve(got);
+      if (__spineInflight[book.id]) return __spineInflight[book.id];
+      const sig = sinaSpineSig(book);
+      delete __spineColors[book.id];
+      const fin = c => {
+        c = c || sinaHashColor(book); c.sig = sig;
+        __spineColors[book.id] = c;
+        if (sig) { sinaSpineStore()[book.id] = c; sinaSpineSave(); }
+        return c;
+      };
+      const p = sinaComputeSpineColorRaw(book).then(fin, () => fin(null));
+      __spineInflight[book.id] = p;
+      const clr = () => { delete __spineInflight[book.id]; };
+      p.then(clr, clr);
+      return p;
+    }
+    function sinaComputeSpineColorRaw(book) {
       const src = book.coverUrl || (sinaDimsStore()[book.id] || {}).cover || '';
       if (!src) return sinaComputeSpineColorAcc(book);
-      return sinaCoverExactColor(src).then(c => {
-        if (__spineColors[book.id]) return __spineColors[book.id];
-        if (c) { __spineColors[book.id] = c; return c; }
-        return sinaComputeSpineColorAcc(book);
-      }, () => sinaComputeSpineColorAcc(book));
+      return sinaCoverExactColor(src).then(c => c || sinaComputeSpineColorAcc(book), () => sinaComputeSpineColorAcc(book));
     }
     function sinaComputeSpineColorAcc(book) {
       if (__spineColors[book.id]) return Promise.resolve(__spineColors[book.id]);
@@ -20926,7 +21015,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             const off = sinaOfficial(it.b);
             const hpx = Math.round(it.d.h * S);
             const fs = Math.max(8, Math.min(13, Math.round(it.w * 0.46)));
-            return '<div class="shelf-book" data-id="' + sinaEsc(it.b.id) + '" title="' + sinaEsc(off.title + (off.author ? ' — ' + off.author : '')) + '" style="width:' + it.w + 'px;height:' + hpx + 'px;--sp-bg:' + c.bg + ';--sp-top:' + (c.top || c.bg) + ';--sp-bot:' + (c.bot || c.bg) + ';--sp-fg:' + c.fg + ';font-size:' + fs + 'px">' +
+            return '<div class="shelf-book" data-id="' + sinaEsc(it.b.id) + '" title="' + sinaEsc(off.title + (off.author ? ' — ' + off.author : '')) + '" style="width:' + it.w + 'px;height:' + hpx + 'px' + sinaSpineVars(c) + ';font-size:' + fs + 'px">' +
               '<span class="sp-title">' + sinaEsc(off.title) + '</span>' +
               (it.w >= 22 && off.author ? '<span class="sp-author">' + sinaEsc(off.author) + '</span>' : '') + '</div>';
           }
@@ -20999,7 +21088,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (aEl) aEl.textContent = off.authorFull || '';
       stage.style.height = Math.round(H + 70) + 'px';
       stage.innerHTML =
-        '<div class="bv3d-book" id="bv3dBook" style="width:' + Wd.toFixed(1) + 'px;height:' + H.toFixed(1) + 'px;--w:' + Wd.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--d:' + D.toFixed(1) + 'px;--sp-bg:' + c.bg + ';--sp-top:' + (c.top || c.bg) + ';--sp-bot:' + (c.bot || c.bg) + ';--sp-fg:' + c.fg + ';--rx:' + __bv3d.rx + 'deg;--ry:' + __bv3d.ry + 'deg">' +
+        '<div class="bv3d-book" id="bv3dBook" style="width:' + Wd.toFixed(1) + 'px;height:' + H.toFixed(1) + 'px;--w:' + Wd.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--d:' + D.toFixed(1) + 'px' + sinaSpineVars(c) + ';--rx:' + __bv3d.rx + 'deg;--ry:' + __bv3d.ry + 'deg">' +
           '<div class="bv3d-face bv3d-front">' + cover + '</div>' +
           '<div class="bv3d-face bv3d-back"><b>' + sinaEsc(off.title) + '</b>' + syn + '</div>' +
           '<div class="bv3d-face bv3d-spine"><span class="bv3d-sp-t">' + sinaEsc(off.title) + '</span>' + (off.author ? '<span class="bv3d-sp-a">' + sinaEsc(off.author) + '</span>' : '') + '</div>' +
