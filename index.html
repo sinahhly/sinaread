@@ -2913,7 +2913,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       height: 22px;
       display: block;
     }
-    .reader-hud-top .hud-top-text { order: 2; }
+    /* Titre / pages restantes : remonté pour ne plus coller le texte du livre */
+    .reader-hud-top .hud-top-text { order: 2; position: relative; top: -10px; }
     .reader-hud-top .hud-top-spacer {
       order: 3;
       width: 44px;
@@ -4600,6 +4601,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       .reader-hud-top {
         padding: 8px 14px 6px 14px;
       }
+      .reader-hud-top .hud-top-text { top: -3px; }
       .hud-icon-btn {
         width: 28px;
         height: 28px;
@@ -4914,6 +4916,18 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bko-overlay.zoom .bko-book { transform: translateX(var(--zx, 0px)) scale(var(--zs, 1)) rotateY(0deg) rotateX(0deg); transition: transform .8s cubic-bezier(.55,0,.12,1); }
     .bko-overlay.zoom .bko-cover { transform: translateZ(var(--zc)) rotateY(-180deg); transition: transform .5s ease-out; }
     /* ---- Fermeture : on repart de la double page zoomée, le livre se referme puis file vers sa place ---- */
+    /* Style « couverture + chargement » : barre de progression sous le livre fermé */
+    .bko-load { position: absolute; left: 50%; width: min(240px, 62vw); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 9px;
+      opacity: 0; pointer-events: none; transition: opacity .4s ease; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.45); font-size: .78rem; letter-spacing: .2px; }
+    .bko-load.on { opacity: 1; }
+    .bko-overlay.cm:not(.open) .bko-book { transform: translateY(0) scale(1) rotateY(0deg) rotateX(0deg); }
+    /* zoom final : la couverture grossit droit vers nous puis s'efface, le lecteur apparaît dessous */
+    .bko-overlay.cm.cz { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .7s ease .1s, backdrop-filter .7s ease .1s, -webkit-backdrop-filter .7s ease .1s, opacity .4s ease; }
+    .bko-overlay.cm.cz .bko-book { transform: translateY(0) scale(var(--cz, 2)) rotateY(0deg) rotateX(0deg); opacity: 0; transition: transform .8s cubic-bezier(.55,0,.2,1), opacity .45s ease .3s; }
+    .bko-overlay.cz .bko-shadow { opacity: 0; }
+    .bko-load-bar { width: 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,.28); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
+    .bko-load-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: #fff; transition: width .35s ease-out; }
+    .bko-overlay.open .bko-load, .bko-overlay.zoom .bko-load { opacity: 0; }
     .bko-overlay.nt, .bko-overlay.nt * { transition: none !important; }
     .bko-overlay.closing { cursor: pointer; }
     .bko-overlay.closing .bko-cover, .bko-overlay.closing .bko-edge, .bko-overlay.closing .bko-top, .bko-overlay.closing .bko-bot { transition: transform .55s cubic-bezier(.45,.05,.2,1); }
@@ -5136,6 +5150,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           <hr>
           <button onclick="toggleBookAnimation(event)" id="libAnim_toggle" class="active" title="Animation du livre qui s'ouvre et se referme">
             <span class="lib-opt-label"><i class="fa-solid fa-book-open"></i> Animation d'ouverture du livre</span>
+            <i class="fa-solid fa-check lib-opt-check"></i>
+          </button>
+          <button onclick="toggleBookAnimStyle(event)" id="libAnimStyle_toggle" title="La couverture reste fermée avec une barre de chargement, puis zoome sur le livre quand il est prêt">
+            <span class="lib-opt-label"><i class="fa-solid fa-hourglass-half"></i> Ouverture avec barre de chargement</span>
             <i class="fa-solid fa-check lib-opt-check"></i>
           </button>
         </div>
@@ -8795,6 +8813,76 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
     };
 
+    // ===== Fermeture d'une bulle par un simple tap sur un « vide » =====
+    // Réglages, sommaire, marque-pages, notes… et toutes les fenêtres
+    // (.modal-content) : un tap sur une zone sans bouton ni champ (fond,
+    // titre, texte, espace entre les blocs) referme la bulle en appelant
+    // son propre bouton de fermeture (donc avec le même nettoyage que la
+    // croix). Les boutons, champs, curseurs, listes cliquables, images
+    // etc. ne ferment rien ; un glissement, une sélection de texte ou un
+    // champ de saisie déjà rempli annulent aussi la fermeture.
+    (function () {
+      const HOSTS = '.toc-panel.open, .bookmarks-highlights-panel.open, .annotations-panel.open, .reader-settings-panel.open, .modal-content';
+      const INTERACTIVE = 'a, button, input, select, textarea, label, summary, audio, video, canvas, iframe, [contenteditable="true"], [role="button"], [role="slider"], [role="tab"], [onclick], [tabindex]:not([tabindex="-1"]), .popup-color-swatch';
+      const hostOf = (el) => {
+        const h = el && el.closest ? el.closest(HOSTS) : null;
+        if (!h) return null;
+        if (h.classList.contains('modal-content')) {
+          const m = h.closest('.modal');
+          if (!m || getComputedStyle(m).display === 'none') return null;
+        }
+        return h;
+      };
+      const isEmptySpot = (el, host) => {
+        if (!el || !host || !host.contains(el) || !document.contains(el)) return false;
+        try {
+          for (let n = el; n && n !== host; n = n.parentElement) {
+            if (n.matches(INTERACTIVE)) return false;
+            if (getComputedStyle(n).cursor === 'pointer') return false;
+          }
+          // un bloc « boîte » (pastille, carte…) qui contient des commandes n'est pas un vide
+          if (el !== host && el.querySelector(INTERACTIVE)) {
+            const cs = getComputedStyle(el);
+            const hasBg = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent';
+            if (hasBg || cs.backgroundImage !== 'none' || cs.boxShadow !== 'none' || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderLeftWidth) > 0) return false;
+          }
+        } catch (e) { return false; }
+        return true;
+      };
+      const hasTypedText = (host) => {
+        const fields = host.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], [contenteditable="true"]');
+        for (const f of fields) { if (((f.value !== undefined ? f.value : f.textContent) || '').trim()) return true; }
+        return false;
+      };
+      const closeBubble = (host) => {
+        const isModal = host.classList.contains('modal-content');
+        const cands = host.querySelectorAll(isModal ? '.modal-header button, .modal-header [onclick]' : 'button[onclick]');
+        for (const b of cands) {
+          if (/close/i.test(b.getAttribute('onclick') || '')) { b.click(); return true; }
+        }
+        if (!isModal) {
+          host.classList.remove('open');
+          try { hideReaderHudTopBottom(); } catch (e) { /* ignore */ }
+          return true;
+        }
+        return false;
+      };
+      let down = null;
+      document.addEventListener('pointerdown', (e) => { down = { t: e.target, x: e.clientX, y: e.clientY }; }, true);
+      document.addEventListener('click', (e) => {
+        if (!e.isTrusted || e.button > 0) return;
+        const host = hostOf(e.target);
+        if (!host || !down) return;
+        if (!isEmptySpot(down.t, host) || !isEmptySpot(e.target, host)) return;
+        if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+        const sel = window.getSelection && window.getSelection();
+        if (sel && !sel.isCollapsed && String(sel).trim()) return;
+        // champ de saisie déjà rempli : on ne risque pas de perdre un texte tapé (réglages = valeurs déjà enregistrées, donc exclus)
+        if (!host.classList.contains('reader-settings-panel') && hasTypedText(host)) return;
+        closeBubble(host);
+      }, true);   // en phase de capture : certains panneaux stoppent la propagation du clic
+    })();
+
     function openModal(modalId) { document.getElementById(modalId).style.display = 'flex'; }
     function closeModal(modalId) { document.getElementById(modalId).style.display = 'none'; }
 
@@ -11585,9 +11673,26 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) { /* ignore */ }
       return typeof sinaGetDims === 'function';
     }
+    // L'ouverture est animée si l'une OU l'autre des deux options est cochée (elles sont indépendantes) :
+    // « barre de chargement » (couverture + zoom) ou « livre qui s'ouvre ». La fermeture animée dépend seulement de la seconde.
+    function sinaBkoOpenEnabled() {
+      try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) { /* ignore */ }
+      if (typeof sinaGetDims !== 'function') return false;
+      return sinaBkoUserOn() || sinaBkoStyle() === 'cover';
+    }
+    // Style d'ouverture : « classic » = le livre s'ouvre dès qu'on le touche ; « cover » = la couverture reste fermée avec une
+    // barre de chargement (ouverture du livre + calcul des pages), puis zoome et s'ouvre quand tout est prêt.
+    function sinaBkoStyle() { try { return localStorage.getItem('sinaread_book_anim_style') === 'classic' ? 'classic' : 'cover'; } catch (e) { return 'cover'; } }
     function sinaBkoUpdateMenu() {
       const b = document.getElementById('libAnim_toggle');
       if (b) b.classList.toggle('active', sinaBkoUserOn());
+      const s = document.getElementById('libAnimStyle_toggle');
+      if (s) s.classList.toggle('active', sinaBkoStyle() === 'cover');
+    }
+    function toggleBookAnimStyle(e) {
+      if (e) e.stopPropagation();
+      try { localStorage.setItem('sinaread_book_anim_style', sinaBkoStyle() === 'cover' ? 'classic' : 'cover'); } catch (err) { /* ignore */ }
+      sinaBkoUpdateMenu();
     }
     function toggleBookAnimation(e) {
       if (e) e.stopPropagation();
@@ -11886,7 +11991,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Animation d'ouverture : le livre sort de sa place (étagère, carrousel ou grille), se tourne vers nous, s'ouvre sur la
     // page lue pendant que le livre se charge, puis la double page se zoome.
     function sinaOpenBookWithAnimation(book) {
-      if (!sinaBkoEnabled() || __bkoBusy) { openBookReader(book); return; }
+      if (!sinaBkoOpenEnabled() || __bkoBusy) { openBookReader(book); return; }
       __bkoBusy = true;
       // On attend (très brièvement) la vraie couleur de la tranche : sans elle, la tranche changerait de couleur en plein vol
       let started = false;
@@ -11899,15 +12004,24 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try { B = sinaBkoBuild(book); }
       catch (e) { __bkoBusy = false; openBookReader(book); return; }
       const ov = B.ov;
+      const coverMode = sinaBkoStyle() === 'cover';
+      if (coverMode) ov.classList.add('cm');   // couverture bien droite, de face (comme en grille), sans tranche ni dos
       let target = null, prevVis = '';
       try { target = sinaBkoFindTarget(book.id); if (target) sinaBkoRevealTarget(target); } catch (e) { target = null; }
       document.body.appendChild(ov);
+      let ld = null;
+      if (coverMode) {
+        ld = document.createElement('div'); ld.className = 'bko-load';
+        ld.style.top = Math.round(window.innerHeight / 2 + B.H / 2 + 46) + 'px';
+        ld.innerHTML = '<div class="bko-load-bar"><i></i></div><span>Ouverture du livre…</span>';
+        ov.appendChild(ld);
+      }
       // Vol d'entrée : le livre part de sa place (sa tranche à l'étagère) et vient se poser devant nous, en se tournant
       let flew = false;
       const bk = ov.querySelector('.bko-book'), stage = ov.querySelector('.bko-stage');
       if (target && bk && stage && bk.animate) {
         try {
-          const plan = sinaBkoFlyPlan(B, target);
+          const plan = sinaBkoFlyPlan(B, target, coverMode ? 0 : null, coverMode ? 0 : null);
           prevVis = target.el.style.visibility || '';
           target.el.style.visibility = 'hidden';
           ov.classList.add('flyin');
@@ -11937,16 +12051,55 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }, flew ? 620 : 420);
       // Dès que le lecteur a affiché le livre, on recopie son vrai texte sur les pages
       let tries = 0, filled = false;
-      const poll = setInterval(() => {
-        if (filled || done || ++tries > 50) { clearInterval(poll); return; }
+      const poll = coverMode ? 0 : setInterval(() => {
+        if (filled || done || ++tries > (coverMode ? 400 : 50)) { clearInterval(poll); return; }
         const t = sinaBkoGrab(prevRend);
         if (t && t.chars > 120) { filled = true; clearInterval(poll); sinaBkoFillText(B, t); }
       }, 150);
-      const tOpen = flew ? 940 : 700;
-      setTimeout(() => ov.classList.add('open'), tOpen);
-      setTimeout(() => ov.classList.add('zoom'), tOpen + 800);
-      setTimeout(() => { minElapsed = true; check(); }, tOpen + 1700);
-      setTimeout(finish, 9500);   // filet de sécurité
+      if (!coverMode) {
+        const tOpen = flew ? 940 : 700;
+        setTimeout(() => ov.classList.add('open'), tOpen);
+        setTimeout(() => ov.classList.add('zoom'), tOpen + 800);
+        setTimeout(() => { minElapsed = true; check(); }, tOpen + 1700);
+        setTimeout(finish, 9500);   // filet de sécurité
+        return;
+      }
+      // ---- Style « couverture + chargement » : on attend que le livre soit ouvert ET que les pages soient calculées ----
+      const t0 = Date.now();
+      const ldBar = ld.querySelector('i'), ldTxt = ld.querySelector('span');
+      let pct = 4, wobble = null, proceeded = false;
+      setTimeout(() => ld.classList.add('on'), flew ? 700 : 300);
+      setTimeout(() => {   // léger balancement de la couverture pendant l'attente
+        try {
+          wobble = bk.animate([
+            { transform: 'translateY(0) scale(1) rotateY(0deg) rotateX(0deg)' },
+            { transform: 'translateY(-5px) scale(1.015) rotateY(0deg) rotateX(0deg)' }
+          ], { duration: 2200, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+        } catch (e) { wobble = null; }
+      }, flew ? 900 : 760);
+      const proceed = () => {
+        if (proceeded) return; proceeded = true;
+        clearInterval(tick);
+        ldBar.style.width = '100%'; ldTxt.textContent = 'Prêt';
+        setTimeout(() => {
+          if (wobble) { try { wobble.commitStyles(); wobble.cancel(); } catch (e) { /* ignore */ } void bk.offsetWidth; bk.style.transform = ''; }
+          // Pas de livre qui s'ouvre : la couverture zoome droit vers nous (comme si on entrait dans la page) et laisse place au lecteur
+          ov.style.setProperty('--cz', (Math.max(window.innerWidth / B.W, window.innerHeight / B.H) * 1.12).toFixed(3));
+          ov.classList.add('cz');
+          setTimeout(() => { minElapsed = true; check(); }, 950);
+        }, 420);
+      };
+      const tick = setInterval(() => {
+        if (done) { clearInterval(tick); return; }
+        const el = Date.now() - t0;
+        const ready = loaded && el > 1700 && (locationsReady || !currentBookInstance || el > 20000);
+        if (ready) { proceed(); return; }
+        // pas de vrai pourcentage disponible : la barre avance par étapes (ouverture → calcul des pages) et ralentit vers la fin
+        if (!loaded) { pct += (38 - pct) * 0.06; ldTxt.textContent = 'Ouverture du livre…'; }
+        else { pct += (94 - Math.max(pct, 62)) * 0.02 + (62 - Math.min(pct, 62)) * 0.12; ldTxt.textContent = 'Calcul des pages…'; }
+        ldBar.style.width = Math.min(96, pct).toFixed(1) + '%';
+      }, 100);
+      setTimeout(finish, 32000);   // filet de sécurité
     }
 
     // Où remettre le livre à la fermeture : sa case dans l'étagère, le carrousel ou la grille (sinon une carte de l'accueil)
@@ -11983,7 +12136,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Calcule la trajectoire (en 3D) du livre fermé vers sa place : sur l'étagère il se tourne et montre sa tranche.
     // Le point de fuite de la perspective glisse en même temps vers la place visée : le livre y arrive donc bien « de face »
     // (sa tranche parfaitement à plat sur l'étagère), sans voir ses côtés comme si on le regardait de biais.
-    function sinaBkoFlyPlan(B, t) {
+    function sinaBkoFlyPlan(B, t, yaw, pitch) {
       const vw = window.innerWidth, vh = window.innerHeight, P = SINA_PERSP;
       const r = t.el.getBoundingClientRect();
       const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
@@ -11999,16 +12152,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         zf = B.D / 2 * sy;
       }
       const k = P / (P - zf);                                   // la perspective grossit un peu ce qui est en avant : on compense
-      const YAW = 30, PITCH = -8;                               // posture du livre posé devant nous
+      const YAW = (yaw == null ? 30 : yaw), PITCH = (pitch == null ? -8 : pitch), pk = PITCH === 0 ? 0 : 1;                               // posture du livre posé devant nous
       const f = (tx, ty, ax, ay, a, b, c) => 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale3d(' + ax.toFixed(4) + ',' + ay.toFixed(4) + ',' + ay.toFixed(4) + ') rotateZ(' + a.toFixed(2) + 'deg) rotateY(' + b.toFixed(2) + 'deg) rotateX(' + c.toFixed(2) + 'deg)';
       const ex = sx / k, ey = sy / k;
       const lerp = (a, b, u) => a + (b - a) * u;
       const at = (u, lift, pitch) => f(cx * u, cy * u - lift, lerp(1, ex, u) * (1 + 0.06 * Math.sin(Math.PI * u)), lerp(1, ey, u) * (1 + 0.06 * Math.sin(Math.PI * u)), rz * u, lerp(YAW, ry, u), pitch);
       const frames = [
         { transform: at(0, 0, PITCH), offset: 0 },
-        { transform: at(0.28, 46, -10), offset: 0.28 },
-        { transform: at(0.62, 34, -6), offset: 0.62 },
-        { transform: at(0.9, 7, -1), offset: 0.9 },
+        { transform: at(0.28, 46, -10 * pk), offset: 0.28 },
+        { transform: at(0.62, 34, -6 * pk), offset: 0.62 },
+        { transform: at(0.9, 7, -1 * pk), offset: 0.9 },
         { transform: f(cx, cy, ex, ey, rz, ry, 0), offset: 1 }
       ];
       return { frames: frames, ox: ox, oy: oy };
@@ -15558,49 +15711,26 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try { passageSpan = doc.querySelector(`span[data-annot-cfi="${passageKey}"]`); } catch (e) { return; }
       if (!passageSpan) return;
 
-      // Premier nœud texte de ce morceau de passage : on avance depuis son
-      // tout début jusqu'à la première frontière de mot (espace) ou la fin
-      // du nœud, sans jamais dépasser ce morceau.
+      // Premier nœud texte non vide de ce morceau de passage : le post-it se
+      // place juste AVANT sa première lettre (les espaces éventuels du
+      // début restent avant le post-it, pour qu'il soit collé au texte).
       let walker;
       try { walker = doc.createTreeWalker(passageSpan, NodeFilter.SHOW_TEXT, null); } catch (e) { return; }
-      const textNode = walker.nextNode();
+      let textNode = walker.nextNode();
+      while (textNode && !/\S/.test(textNode.textContent || '')) textNode = walker.nextNode();
       if (!textNode) return;
-
-      // Le post-it ne doit couvrir que les 1 ou 2 toutes premières lettres
-      // du passage (jamais un mot entier) pour ressembler à une petite
-      // étiquette autocollante posée sur le début du texte, plutôt qu'à un
-      // surlignage classique.
-      const text = textNode.textContent || '';
-      let endOffset = Math.min(1, text.length); // un seul caractère : le post-it est un vrai carré
-      if (endOffset <= 0) return;
-
-      const wordRange = doc.createRange();
-      try {
-        wordRange.setStart(textNode, 0);
-        wordRange.setEnd(textNode, endOffset);
-      } catch (e) { return; }
-      if (wordRange.collapsed) return;
+      const lead = (textNode.textContent || '').search(/\S/);
+      if (lead > 0) { try { textNode = textNode.splitText(lead); } catch (e) { /* ignore */ } }
 
       const marker = doc.createElement('span');
       marker.setAttribute('data-postit-note', markerKey);
-      // N'emprunte plus le rendu d'un surlignage classique : le post-it a
-      // désormais sa propre apparence, en forme de petit carré bien droit
-      // (sans coin recourbé), avec une fine bande claire en haut façon
-      // bande adhésive et une ombre portée — voir la règle CSS
-      // .sinaread-note-postit — pour bien se distinguer d'un simple
-      // surlignage de texte.
+      // Repère vide (aucune lettre dedans) : voir la règle CSS
+      // .sinaread-note-postit.
       marker.className = 'sinaread-note-postit';
       marker.style.backgroundColor = postitColor;
-
       try {
-        wordRange.surroundContents(marker);
-      } catch (e) {
-        try {
-          const frag = wordRange.extractContents();
-          marker.appendChild(frag);
-          wordRange.insertNode(marker);
-        } catch (e2) { return; }
-      }
+        textNode.parentNode.insertBefore(marker, textNode);
+      } catch (e) { return; }
 
       // Badge du nombre de notes, uniquement quand plusieurs notes partagent
       // exactement ce passage (voir règle CSS .has-multiple-notes::after) —
@@ -18058,36 +18188,38 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           'page-break-inside': 'avoid',
           'break-inside': 'avoid'
         },
-        // Post-it de note : couvre seulement les 1-2 premières lettres du
-        // passage annoté, PILE à partir du tout début du passage souligné
-        // (voir insertNoteIndicatorMarker), avec sa propre apparence —
-        // indépendante de .sinaread-annot-highlight. Forme carrée (bien
-        // plus de rembourrage haut/bas que la simple hauteur du texte) et
-        // bien droite, sans coin recourbé. La marge gauche négative
-        // (-0.16em, identique à celle de .sinaread-annot-highlight) garantit
-        // que le post-it recouvre totalement le début du passage : aucun
-        // bout du surlignage rose ne doit dépasser à gauche du post-it. Une
-        // fine bande plus claire en haut imite la bande adhésive d'un vrai
-        // post-it, pour renforcer l'effet papier. Sa couleur de fond est
-        // posée en style inline (note.postitColor, choisie par
-        // l'utilisateur) par insertNoteIndicatorMarker.
+        // Post-it de note : petit carré collé PILE avant la 1re lettre du
+        // passage annoté (voir insertNoteIndicatorMarker). Il ne contient
+        // aucun texte et ne recouvre aucune lettre : c'est un élément en
+        // ligne vide, placé juste avant le début du passage, qui occupe sa
+        // propre petite place (le texte repart juste après). Une fine bande
+        // plus claire en haut imite la bande adhésive d'un vrai post-it.
+        // Sa couleur de fond est posée en style inline (note.postitColor,
+        // choisie par l'utilisateur) par insertNoteIndicatorMarker. Le
+        // ::before invisible agrandit la zone de tap autour du petit carré.
         '.sinaread-note-postit': {
           'position': 'relative',
-          'display': 'inline-flex',
-          'align-items': 'center',
-          'justify-content': 'center',
+          'display': 'inline-block',
           'box-sizing': 'border-box',
-          'width': '1.3em',
-          'height': '1.3em',
+          'width': '0.9em',
+          'height': '1em',
           'cursor': 'pointer',
           'padding': '0',
-          'margin': '0 0.06em 0 0',
+          'margin': '0 0.22em 0 0',
           'border-radius': '0',
           'box-shadow': '1px 2px 4px rgba(0,0,0,0.3), 0 0 0 1px rgba(0,0,0,0.04)',
           'background-image': 'linear-gradient(to bottom, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.5) 26%, rgba(255,255,255,0) 27%)',
-          'vertical-align': 'baseline',
+          'vertical-align': '-0.14em',
           'line-height': '1',
           'z-index': '5'
+        },
+        '.sinaread-note-postit::before': {
+          'content': '""',
+          'position': 'absolute',
+          'top': '-7px',
+          'bottom': '-7px',
+          'left': '-7px',
+          'right': '-7px'
         },
         // Petit badge numérique superposé sur le post-it lorsque plusieurs
         // notes sont attachées exactement au même passage (un seul repère
