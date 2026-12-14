@@ -4750,7 +4750,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     /* ===== Mode Bibliothèque (étagères) ===== */
     .lib-shelf { display: block; padding: 4px 0 12px; }
     .lib-shelf { --shelf: #7a5230; }
-    .shelf-toolbar { display: flex; justify-content: flex-end; padding: 0 4px 8px; }
+    .shelf-toolbar { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 0 4px 8px; }
+    .shelf-hint { margin-right: auto; align-self: center; font-size: .76rem; opacity: .6; line-height: 1.3; max-width: 62%; }
+    .shelf-tip { position: fixed; z-index: 6600; pointer-events: none; padding: 5px 10px; border-radius: 14px; font-size: .78rem; font-weight: 600; color: #222; background: #ffd24a; box-shadow: 0 4px 12px rgba(0,0,0,.4); white-space: nowrap; }
+    .shelf-book, .shelf-flat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .shelf-dragging { opacity: .25; }
+    .shelf-ghost { position: fixed; z-index: 6500; pointer-events: none; margin: 0 !important; box-shadow: 0 16px 28px rgba(0,0,0,.55); transition: rotate .16s ease; filter: brightness(1.06); }
+    .shelf-drop-mark { position: fixed; z-index: 6400; pointer-events: none; display: none; border-radius: 3px; background: #ffd24a; box-shadow: 0 0 10px #ffd24a, 0 0 0 1px rgba(0,0,0,.35); }
+    body.shelf-drag-on, body.shelf-drag-on * { cursor: grabbing !important; }
+    .shelf-landed { animation: shelfLand .45s cubic-bezier(.3,1.6,.5,1); }
+    @keyframes shelfLand { 0% { translate: 0 -28px; } 100% { translate: 0 0; } }
     .shelf-toolbar button {
       border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: .85rem;
       padding: 9px 14px; border-radius: 20px; color: var(--text-color);
@@ -4780,7 +4789,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       position: relative; flex: 0 0 auto; box-sizing: border-box; cursor: pointer; overflow: hidden;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
       padding: 12px 0; color: var(--sp-fg, #fff); border-radius: 2px 2px 1px 1px;
-      background: linear-gradient(90deg, rgba(0,0,0,.30), rgba(255,255,255,.16) 18%, rgba(0,0,0,0) 48%, rgba(0,0,0,.26)), linear-gradient(180deg, var(--sp-top, var(--sp-bg)), var(--sp-bg) 50%, var(--sp-bot, var(--sp-bg))), var(--sp-bg, #5a4a3a);
+      background-color: var(--sp-bg, #5a4a3a); background-image: var(--sp-shade); background-blend-mode: multiply;
       box-shadow: 1px 0 3px rgba(0,0,0,.45); transition: transform .15s ease;
     }
     .shelf-book:hover { transform: translateY(-9px); }
@@ -4795,38 +4804,83 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .shelf-flat {
       box-sizing: border-box; display: flex; align-items: center; padding: 0 12px; cursor: pointer;
       overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 2px; color: var(--sp-fg, #fff);
-      background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(0,0,0,.28)), var(--sp-bg, #5a4a3a);
+      background-color: var(--sp-bg, #5a4a3a); background-image: linear-gradient(180deg, rgb(252,252,252), rgb(255,255,255) 40%, rgb(206,206,206)); background-blend-mode: multiply;
       box-shadow: 0 1px 3px rgba(0,0,0,.5);
     }
     /* ===== Animation d'ouverture / fermeture d'un livre =====
-       La couverture a EXACTEMENT le rendu des couvertures de la grille / du carrousel
-       (coins, reliure translucide, reflets, ombre), puis elle s'ouvre sur de vraies
-       lignes de texte du livre (en minuscule) — à la fermeture, le livre se referme
-       et retourne à sa place (étagère, carrousel ou grille). */
+       Vrai livre en 3D (couverture, dos, tranche, épaisseur des pages) : la couverture a le rendu des couvertures de la
+       grille / du carrousel, la tranche a celui des livres de l'étagère, et le livre s'ouvre sur le texte de la page lue.
+       À la fermeture il se referme puis retourne à sa place (étagère, carrousel ou grille). */
     .bko-overlay { position: fixed; inset: 0; z-index: 6000; display: flex; align-items: center; justify-content: center; background: rgba(10,10,12,0);
       -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .35s ease, backdrop-filter .35s ease, -webkit-backdrop-filter .35s ease, opacity .4s ease; }
     .bko-overlay.in { background: rgba(10,10,12,.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
     .bko-overlay.out { opacity: 0; }
-    .bko-stage { perspective: 1400px; }
+    .bko-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; perspective: 1400px; }
+    /* Ombrage « multiplicatif » de la tranche : il assombrit sur les bords SANS changer la teinte,
+       et au centre il laisse la couleur EXACTE de la couverture (même rendu sur l'étagère et dans l'animation). */
+    :root { --sp-shade: linear-gradient(90deg, rgb(208,208,208) 0%, rgb(244,244,244) 13%, rgb(255,255,255) 38%, rgb(255,255,255) 64%, rgb(232,232,232) 88%, rgb(214,214,214) 100%); }
     .bko-book { position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; opacity: 0;
-      transform: translateY(16px) scale(.9) rotateY(-26deg) rotateX(4deg);
-      transition: transform .6s cubic-bezier(.22,1,.36,1), opacity .35s ease; }
-    .bko-overlay.in .bko-book { opacity: 1; transform: translateY(0) scale(1) rotateY(-18deg) rotateX(3deg); }
-    .bko-overlay.open .bko-book { transform: translateX(calc(var(--w) * .42)) scale(1.08) rotateY(-3deg) rotateX(0deg); transition: transform .95s cubic-bezier(.45,.05,.2,1); }
-    /* Une SEULE feuille sous la couverture : plus de « pages qui dépassent » ni de traits horizontaux. */
-    .bko-pages { position: absolute; inset: 0; border-radius: 2px 3px 3px 2px; background-color: var(--pg-bg, #f5eedb); background-image: var(--pg-img, none); background-size: cover; background-position: center;
-      box-shadow: 0 14px 24px -8px rgba(0,0,0,.34), 0 4px 10px -2px rgba(0,0,0,.14); overflow: hidden; }
-    .bko-pages::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.20), rgba(0,0,0,0) 12%); }
-    .bko-txt { position: absolute; top: 8%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; text-align: justify;
-      -webkit-hyphens: auto; hyphens: auto; color: var(--pg-fg, #222); font-family: var(--bko-ff, Georgia, serif); line-height: 1.5; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
-    .bko-txt.on { opacity: .92; }
+      transform: translateY(18px) scale(.9) rotateY(42deg) rotateX(-10deg);
+      transition: transform .7s cubic-bezier(.22,1,.36,1), opacity .35s ease; }
+    .bko-overlay.in .bko-book { opacity: 1; transform: translateY(0) scale(1) rotateY(30deg) rotateX(-8deg); }
+    .bko-overlay.flyin .bko-book { opacity: 1; transition: none; }
+    .bko-overlay.flyin .bko-shadow { opacity: 0; }
+    .bko-overlay.open .bko-book { transform: translateX(calc(var(--w) * var(--os, 1.1) * .5)) scale(var(--os, 1.1)) rotateY(-20deg) rotateX(-14deg); transition: transform 1s cubic-bezier(.45,.05,.2,1); }
+    .bko-face { position: absolute; box-sizing: border-box; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    /* ombre au sol */
+    .bko-shadow { position: absolute; left: 4%; right: -4%; bottom: -30px; height: 34px; pointer-events: none; transform: translateZ(calc(var(--d) / -2));
+      background: radial-gradient(ellipse at center, rgba(0,0,0,.55), rgba(0,0,0,0) 70%); filter: blur(7px); transition: opacity .4s ease, transform 1s ease; }
+    .bko-overlay.open .bko-shadow { transform: translateZ(calc(var(--d) / -2)) translateX(22%) scaleX(1.7); }
+    .bko-overlay.zoom .bko-shadow, .bko-overlay.fly .bko-shadow { opacity: 0; }
+    .bko-overlay.fly .bko-front, .bko-overlay.flyin .bko-front { box-shadow: none; }
+    /* dos de la couverture + tranche (même couleur que la couverture, même rendu que les livres de l'étagère) */
+    .bko-back { inset: 0; transform: translateZ(calc(var(--d) / -2)) rotateY(180deg); border-radius: 3px 2px 2px 3px;
+      background-color: var(--sp-bg); transition: background-color .35s ease; }
+    .bko-spine { top: 0; height: 100%; width: var(--d); left: calc(var(--d) / -2); transform: rotateY(-90deg); border-radius: 2px 2px 1px 1px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--u) * 12) 0;
+      color: var(--sp-fg, #fff); font-size: calc(var(--sfs) * var(--u));
+      background-color: var(--sp-bg); background-image: var(--sp-shade); background-blend-mode: multiply; transition: background-color .35s ease; }
+    .bko-spine::before, .bko-spine::after { content: ""; position: absolute; left: 0; right: 0; height: calc(var(--u) * 2); background: rgba(255,255,255,.35); }
+    .bko-spine::before { top: calc(var(--u) * 6); }
+    .bko-spine::after { bottom: calc(var(--u) * 6); }
+    .bko-spine .sp-title { writing-mode: vertical-rl; font-weight: 700; line-height: 1.1; max-height: 74%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bko-spine .sp-author { writing-mode: vertical-rl; font-size: .78em; opacity: .85; max-height: 20%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Bloc de pages de DROITE (pages restant à lire). Fermé il fait toute l'épaisseur du livre ; ouvert il ne fait plus que
+       l'épaisseur des pages restantes : --ec = centre et --ek = échelle de ses faces (calculés d'après le nombre de pages et la progression). */
+    .bko-edge { top: 0; height: 100%; width: var(--d); left: calc(var(--w) - var(--d) / 2); transform: translateZ(0) rotateY(90deg) scaleX(1);
+      background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,0) 35%, rgba(0,0,0,.16)), repeating-linear-gradient(90deg, #f6efdc 0 1.3px, #ddd1b2 1.3px 2.6px);
+      transition: transform .95s cubic-bezier(.45,.05,.2,1); }
+    .bko-top { left: 0; width: var(--w); height: var(--d); top: calc(var(--d) / -2); transform: translateZ(0) rotateX(90deg) scaleY(1);
+      background: linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,0)), repeating-linear-gradient(180deg, #f6efdc 0 1.3px, #ddd1b2 1.3px 2.6px);
+      transition: transform .95s cubic-bezier(.45,.05,.2,1); }
+    .bko-bot { left: 0; width: var(--w); height: var(--d); top: calc(var(--h) - var(--d) / 2); transform: translateZ(0) rotateX(-90deg) scaleY(1);
+      background: linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,.05)), repeating-linear-gradient(180deg, #ebe1c6 0 1.3px, #d3c7a6 1.3px 2.6px);
+      transition: transform .95s cubic-bezier(.45,.05,.2,1); }
+    .bko-overlay.open .bko-edge { transform: translateZ(var(--ec)) rotateY(90deg) scaleX(var(--ek)); }
+    .bko-overlay.open .bko-top { transform: translateZ(var(--ec)) rotateX(90deg) scaleY(var(--ek)); }
+    .bko-overlay.open .bko-bot { transform: translateZ(var(--ec)) rotateX(-90deg) scaleY(var(--ek)); }
+    /* feuille de droite (dessus du bloc de pages restantes) */
+    .bko-pages { inset: 0; transform: translateZ(var(--zr)); border-radius: 1px 3px 3px 1px; background-color: var(--pg-bg, #f5eedb); background-image: var(--pg-img, none); background-size: cover; background-position: center; }
+    .bko-pages::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,0) 12%); }
+    /* Texte « exact » du lecteur (visible une fois la double page zoomée) */
+    .bko-txt { position: absolute; top: 8%; overflow: hidden; display: block; text-align: justify; pointer-events: none; opacity: 0; transition: opacity .2s ease; }
+    .bko-overlay.zoom .bko-txt.on { opacity: .92; transition: opacity .45s ease .3s; }
     .bko-txt-r { left: 11%; right: 9%; }
     .bko-txt-l { left: 9%; right: 11%; }
-    .bko-cover { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d;
+    /* Texte « façon livre » (corps, marges, interlignage d'un vrai livre) tant que le livre est posé ouvert */
+    .bko-bk { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; color: var(--pg-fg, #222);
+      -webkit-text-size-adjust: 100%; text-size-adjust: 100%; transition: opacity .3s ease .1s; }
+    .bko-bk.on { opacity: .9; }
+    .bko-overlay.zoom .bko-bk.on { opacity: 0; transition: opacity .3s ease; }
+    .bko-bk div { box-sizing: border-box; }
+    .bko-bk .bk-body { position: absolute; overflow: hidden; hyphens: auto; -webkit-hyphens: auto; }
+    .bko-bk .bk-run, .bko-bk .bk-folio { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .62; }
+    .bko-bk .bk-run { font-style: italic; letter-spacing: .04em; }
+    /* couverture : pivote autour de la charnière. Elle se pose à plat dans le plan de la page de droite (--zc) */
+    .bko-cover { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d; transform: translateZ(calc(var(--d) / 2)) rotateY(0deg);
       transition: transform .95s cubic-bezier(.45,.05,.2,1); }
-    .bko-overlay.open .bko-cover { transform: rotateY(-160deg); }
-    .bko-front, .bko-inside { position: absolute; inset: 0; border-radius: 2px 3px 3px 2px; overflow: hidden;
-      backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .bko-overlay.open .bko-cover { transform: translateZ(var(--zc)) rotateY(-160deg); }
+    .bko-front, .bko-inside { inset: 0; border-radius: 2px 3px 3px 2px; }
     /* Même rendu que « .book-card-3d .book-cover » (grille / carrousel) */
     .bko-front { background: var(--sp-bg, #5a4a3a);
       box-shadow: 0 14px 24px -8px rgba(0,0,0,0.34), 0 4px 10px -2px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.12); }
@@ -4839,22 +4893,34 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.10); }
     .bko-fallback { display: flex; align-items: center; justify-content: center; height: 100%; padding: 16px; box-sizing: border-box;
       text-align: center; font-weight: 700; font-size: 1.05rem; color: var(--sp-fg, #fff); }
+    /* lumière : la couverture s'assombrit en tournant, l'intérieur s'éclaire */
+    .bko-lit { position: absolute; inset: 0; z-index: 4; pointer-events: none; transition: opacity .95s ease; }
+    .bko-front .bko-lit { opacity: 0; background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,.1)); }
+    .bko-inside .bko-lit, .bko-lpg .bko-lit { opacity: .5; background: linear-gradient(270deg, rgba(0,0,0,.45), rgba(0,0,0,0) 70%); }
+    .bko-overlay.open .bko-front .bko-lit { opacity: 1; }
+    .bko-overlay.open .bko-inside .bko-lit, .bko-overlay.open .bko-lpg .bko-lit { opacity: 0; }
     .bko-inside { transform: rotateY(180deg); background-color: var(--pg-bg, #efe6d0); background-image: var(--pg-img, none); background-size: cover; background-position: center; }
-    .bko-inside::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(270deg, rgba(0,0,0,.16), rgba(0,0,0,0) 16%); }
+    /* Bloc de pages de GAUCHE (pages déjà lues) : collé à l'intérieur de la couverture, il tourne avec elle (épaisseur --ls) */
+    .bko-lpg { inset: 0; transform: translateZ(calc(var(--ls) * -1)) rotateY(180deg); border-radius: 2px 3px 3px 2px;
+      background-color: var(--pg-bg, #efe6d0); background-image: var(--pg-img, none); background-size: cover; background-position: center; }
+    .bko-lpg::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(270deg, rgba(0,0,0,.18), rgba(0,0,0,0) 16%); }
+    .bko-ltop { left: 0; width: var(--w); height: var(--ls); top: calc(var(--ls) / -2 + .6px); transform: translateZ(calc(var(--ls) / -2)) rotateX(90deg);
+      background: linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,0)), repeating-linear-gradient(180deg, #f6efdc 0 1.3px, #ddd1b2 1.3px 2.6px); }
+    .bko-lbot { left: 0; width: var(--w); height: var(--ls); top: calc(var(--h) - var(--ls) / 2 - .6px); transform: translateZ(calc(var(--ls) / -2)) rotateX(-90deg);
+      background: linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,.05)), repeating-linear-gradient(180deg, #ebe1c6 0 1.3px, #d3c7a6 1.3px 2.6px); }
+    .bko-ledge { top: 0; height: 100%; width: var(--ls); left: calc(var(--w) - var(--ls) / 2 - .6px); transform: translateZ(calc(var(--ls) / -2)) rotateY(90deg);
+      background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,0) 35%, rgba(0,0,0,.16)), repeating-linear-gradient(90deg, #f6efdc 0 1.3px, #ddd1b2 1.3px 2.6px); }
     .bko-overlay.zoom { background: var(--pg-bg, #fff); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .7s ease .1s, opacity .45s ease; }
     .bko-overlay.zoom .bko-book { transform: translateX(var(--zx, 0px)) scale(var(--zs, 1)) rotateY(0deg) rotateX(0deg); transition: transform .8s cubic-bezier(.55,0,.12,1); }
-    .bko-overlay.zoom .bko-cover { transform: rotateY(-180deg); transition: transform .5s ease-out; }
-    .bko-overlay.zoom .bko-pages { box-shadow: none; border-radius: 0; }
-    /* ---- Fermeture : on repart de la page zoomée, le livre se referme puis file vers sa place ---- */
+    .bko-overlay.zoom .bko-cover { transform: translateZ(var(--zc)) rotateY(-180deg); transition: transform .5s ease-out; }
+    /* ---- Fermeture : on repart de la double page zoomée, le livre se referme puis file vers sa place ---- */
     .bko-overlay.nt, .bko-overlay.nt * { transition: none !important; }
     .bko-overlay.closing { cursor: pointer; }
-    .bko-overlay.closing .bko-cover { transition: transform .5s cubic-bezier(.45,.05,.2,1); }
-    .bko-overlay.closing.open .bko-book { transition: transform .55s cubic-bezier(.3,.05,.2,1); }
-    .bko-overlay.closing .bko-book { transition: transform .5s cubic-bezier(.3,.05,.2,1), opacity .35s ease; }
-    .bko-overlay.closing.in.fly { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .5s ease, backdrop-filter .5s ease, -webkit-backdrop-filter .5s ease; }
-    .bko-overlay.closing.in.fly .bko-book { transform: translate(var(--fx, 0px), var(--fy, 0px)) scale(var(--fsx, 1), var(--fsy, 1)) rotateY(var(--fry, 0deg)) rotateX(0deg);
-      transition: transform .6s cubic-bezier(.4,0,.2,1), opacity .5s ease; }
-    .bko-overlay.closing.in.fly.nofly .bko-book { opacity: 0; }
+    .bko-overlay.closing .bko-cover, .bko-overlay.closing .bko-edge, .bko-overlay.closing .bko-top, .bko-overlay.closing .bko-bot { transition: transform .55s cubic-bezier(.45,.05,.2,1); }
+    .bko-overlay.closing .bko-lit { transition-duration: .55s; }
+    .bko-overlay.closing.open .bko-book { transition: transform .6s cubic-bezier(.3,.05,.2,1); }
+    .bko-overlay.closing .bko-book { transition: transform .55s cubic-bezier(.3,.05,.2,1), opacity .35s ease; }
+    .bko-overlay.closing.in.fly { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .6s ease, backdrop-filter .6s ease, -webkit-backdrop-filter .6s ease; }
     .ssm-overlay { position: fixed; inset: 0; z-index: 5100; background: rgba(0,0,0,.18); display: flex; align-items: flex-end; justify-content: center; }
     .ssm-card {
       position: relative; width: min(100vw, 520px); max-height: 82vh; overflow-y: auto; box-sizing: border-box;
@@ -4907,13 +4973,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bv3d-front { width: var(--w); height: var(--h); transform: translateZ(calc(var(--d) / 2)); background: var(--sp-bg); border-radius: 2px 5px 5px 2px; box-shadow: inset 6px 0 8px -4px rgba(0,0,0,.45); }
     .bv3d-front img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .bv3d-front .bv3d-fallback { display: flex; align-items: center; justify-content: center; height: 100%; padding: 14px; font-weight: 700; color: var(--sp-fg); }
-    .bv3d-back { width: var(--w); height: var(--h); transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); background: color-mix(in srgb, var(--sp-bg) 82%, #fff); color: var(--sp-fg); padding: 14px 12px; text-align: left; font-size: 11px; line-height: 1.4; }
+    .bv3d-back { width: var(--w); height: var(--h); transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); background: var(--sp-bg); color: var(--sp-fg); padding: 14px 12px; text-align: left; font-size: 11px; line-height: 1.4; }
     .bv3d-back b { display: block; font-size: 12px; margin-bottom: 6px; }
-    .bv3d-spine { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); background: linear-gradient(90deg, rgba(0,0,0,.3), rgba(255,255,255,.14) 30%, rgba(0,0,0,.2)), var(--sp-bg); color: var(--sp-fg); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+    .bv3d-spine { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); background-color: var(--sp-bg); background-image: var(--sp-shade); background-blend-mode: multiply; color: var(--sp-fg); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
     .bv3d-spine span { writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 90%; }
-    .bv3d-pages { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); background: repeating-linear-gradient(180deg, #f6efdc 0 1px, #e4d9bd 1px 2px); }
-    .bv3d-top { width: var(--w); height: var(--d); top: calc((var(--h) - var(--d)) / 2); transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); background: repeating-linear-gradient(90deg, #f6efdc 0 1px, #e4d9bd 1px 2px); }
-    .bv3d-bottom { width: var(--w); height: var(--d); top: calc((var(--h) - var(--d)) / 2); transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); background: repeating-linear-gradient(90deg, #efe6cf 0 1px, #d9ccae 1px 2px); }
+    .bv3d-pages { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); background: repeating-linear-gradient(90deg, #f6efdc 0 1px, #e4d9bd 1px 2px); }
+    .bv3d-top { width: var(--w); height: var(--d); top: calc((var(--h) - var(--d)) / 2); transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); background: repeating-linear-gradient(180deg, #f6efdc 0 1px, #e4d9bd 1px 2px); }
+    .bv3d-bottom { width: var(--w); height: var(--d); top: calc((var(--h) - var(--d)) / 2); transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); background: repeating-linear-gradient(180deg, #efe6cf 0 1px, #d9ccae 1px 2px); }
     .bv3d-views { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
     .bv3d-views button, .bv3d-actions button {
       border: none; cursor: pointer; color: var(--text-color); font-size: .9rem; padding: 10px 16px; border-radius: 22px;
@@ -11530,75 +11596,251 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
     document.addEventListener('DOMContentLoaded', sinaBkoUpdateMenu);
 
-    // Texte réel du livre à la position de lecture (pour dessiner de vraies lignes, en tout petit, sur les pages)
-    function sinaBkoGrabText(max, notRend) {
+    // Page réellement affichée par le lecteur : texte + mise en forme exacte (police, taille, couleur, interligne, alignement, marges)
+    function sinaBkoGrab(notRend) {
       try {
         const r = renditionInstance;
-        if (!r || r === notRend || !currentBookInstance || r.book !== currentBookInstance) return '';
+        if (!r || r === notRend || !currentBookInstance || r.book !== currentBookInstance) return null;
         const loc = r.location;
         const cs = (r.getContents && r.getContents()) || [];
-        if (!cs.length) return '';
+        if (!cs.length) return null;
         let c = cs[0];
         if (loc && loc.start) { for (let i = 0; i < cs.length; i++) { if (cs[i].sectionIndex === loc.start.index) { c = cs[i]; break; } } }
-        const doc = c && c.document;
-        if (!doc || !doc.body) return '';
-        let txt = '';
+        const doc = c && c.document, win = c && c.window;
+        if (!doc || !doc.body || !win) return null;
         const cfi = loc && loc.start && loc.start.cfi;
-        if (cfi) {
-          const rg = c.range(cfi);
-          if (rg) {
-            const r2 = doc.createRange();
-            r2.setStart(rg.startContainer, rg.startOffset);
-            r2.setEnd(doc.body, doc.body.childNodes.length);
-            txt = r2.toString();
-          }
+        const rg = cfi ? c.range(cfi) : null;
+        const rest = doc.createRange();
+        if (rg) rest.setStart(rg.startContainer, rg.startOffset); else rest.setStart(doc.body, 0);
+        rest.setEnd(doc.body, doc.body.childNodes.length);
+        const BL = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,dd,dt,figcaption,pre,div';
+        const blocks = []; let chars = 0, firstEl = null, firstMid = false;
+        const all = doc.body.querySelectorAll(BL);
+        for (let i = 0; i < all.length && chars < 9000; i++) {
+          const el = all[i];
+          if (el.querySelector(BL)) continue;                       // seulement les blocs « feuilles »
+          let inside = false;
+          try { inside = rest.intersectsNode(el); } catch (e) { inside = true; }
+          if (!inside) continue;
+          let text, mid = false;
+          if (rg && el.contains(rg.startContainer)) {
+            const rr = doc.createRange(); rr.setStart(rg.startContainer, rg.startOffset); rr.setEnd(el, el.childNodes.length);
+            text = rr.toString();
+            const pre = doc.createRange(); pre.setStart(el, 0); pre.setEnd(rg.startContainer, rg.startOffset);
+            mid = pre.toString().trim().length > 0;
+          } else text = el.textContent;
+          text = (text || '').replace(/\s+/g, ' ').trim();
+          if (!text) continue;
+          const s = win.getComputedStyle(el);
+          const fs = parseFloat(s.fontSize) || 16;
+          let lh = parseFloat(s.lineHeight); if (!(lh > 0)) lh = fs * 1.2;
+          if (!blocks.length) { firstEl = el; firstMid = mid; }
+          blocks.push({ tag: el.tagName.toLowerCase(), text: text, fs: fs, lh: lh, fw: s.fontWeight, fst: s.fontStyle, ff: s.fontFamily, col: s.color,
+            ta: s.textAlign, ti: parseFloat(s.textIndent) || 0, mt: parseFloat(s.marginTop) || 0, mb: parseFloat(s.marginBottom) || 0,
+            ls: parseFloat(s.letterSpacing) || 0, ws: parseFloat(s.wordSpacing) || 0, hy: s.hyphens || s.webkitHyphens || 'manual', tt: s.textTransform, fv: s.fontVariant });
+          chars += text.length;
         }
-        if (!txt) txt = doc.body.innerText || doc.body.textContent || '';
-        return txt.replace(/\s+/g, ' ').trim().slice(0, max);
-      } catch (e) { return ''; }
+        if (!blocks.length) {
+          const t = (rest.toString() || '').replace(/\s+/g, ' ').trim().slice(0, 9000);
+          if (!t) return null;
+          const s = win.getComputedStyle(doc.body), fs = parseFloat(s.fontSize) || 16;
+          let lh = parseFloat(s.lineHeight); if (!(lh > 0)) lh = fs * 1.2;
+          blocks.push({ tag: 'p', text: t, fs: fs, lh: lh, fw: s.fontWeight, fst: s.fontStyle, ff: s.fontFamily, col: s.color, ta: s.textAlign, ti: 0, mt: 0, mb: 0, ls: 0, ws: 0, hy: 'manual', tt: 'none', fv: 'normal' });
+          chars = t.length;
+        }
+        // Texte juste AVANT la page lue (sert à la page de gauche quand le livre est posé ouvert)
+        const prev = [];
+        try {
+          let pc = 0;
+          for (let i = all.length - 1; i >= 0 && pc < 3800; i--) {
+            const el = all[i];
+            if (el.querySelector(BL)) continue;
+            let inside = false;
+            try { inside = rest.intersectsNode(el); } catch (e) { inside = true; }
+            if (inside) continue;
+            const tx = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!tx) continue;
+            const ps = win.getComputedStyle(el);
+            prev.unshift({ tag: el.tagName.toLowerCase(), text: tx, fs: parseFloat(ps.fontSize) || 16, fw: ps.fontWeight, fst: ps.fontStyle });
+            pc += tx.length;
+          }
+        } catch (e) { /* ignore */ }
+        // Position réelle de la 1re ligne à l'écran → marges gauche / haute du lecteur
+        const vw = window.innerWidth, vh = window.innerHeight;
+        let ml = NaN, mt = NaN;
+        try {
+          const fe = win.frameElement, fr = fe ? fe.getBoundingClientRect() : { left: 0, top: 0 };
+          let q = null;
+          const sc = rg && rg.startContainer;
+          if (sc && sc.nodeType === 3 && sc.length > 0) {
+            const rr = doc.createRange(); rr.setStart(sc, Math.min(rg.startOffset, sc.length - 1)); rr.setEnd(sc, Math.min(sc.length, rg.startOffset + 1));
+            const rects = rr.getClientRects(); if (rects.length) q = rects[0];
+          }
+          let x, y;
+          if (q && q.width > 0) { x = fr.left + q.left; y = fr.top + q.top - Math.max(0, (blocks[0].lh - q.height) / 2); }
+          else if (firstEl) { const b = firstEl.getBoundingClientRect(); x = fr.left + b.left; y = fr.top + b.top; }
+          if (!firstMid) x -= blocks[0].ti;
+          ml = x; mt = y;
+        } catch (e) { /* ignore */ }
+        if (!(ml >= 0 && ml < vw * 0.3)) ml = vw * 0.07;
+        if (!(mt >= 0 && mt < vh * 0.3)) mt = vh * 0.07;
+        return { blocks: blocks, prev: prev, chars: chars, ml: ml, mt: mt, lang: (doc.documentElement.getAttribute('lang') || doc.documentElement.getAttribute('xml:lang') || doc.body.getAttribute('lang') || '') };
+      } catch (e) { return null; }
     }
-    function sinaBkoFillText(B, text) {
-      if (!B || !text) return;
+    function sinaBkoFillText(B, info) {
+      if (!B || !info || !info.blocks || !info.blocks.length) return;
       const R = B.ov.querySelector('.bko-txt-r'), L = B.ov.querySelector('.bko-txt-l');
       if (!R || !L) return;
-      let fs = 16;
-      try { fs = parseFloat(document.getElementById('fontSizeInput').value) || 16; } catch (e) { /* ignore */ }
-      const f = Math.max(2.4, fs / B.s);                         // taille à l'échelle 1 : une fois zoomée = taille réelle du lecteur
-      const lh = f * 1.5;
-      const vis = Math.min(1, window.innerHeight / (B.H * B.s));   // part de la hauteur de page visible une fois zoomé
-      const topPct = (1 - vis) / 2 * 100 + 7 * vis;
-      const lines = Math.max(4, Math.floor(B.H * vis * 0.84 / lh));
-      const perLine = B.W * 0.80 / (f * 0.48);
-      let per = Math.floor(lines * perLine * 0.92);
-      const cut = (t, n) => {                                     // coupe sur une fin de mot
-        if (t.length <= n) return t;
-        const i = t.lastIndexOf(' ', n);
-        return t.slice(0, i > n * 0.6 ? i : n);
+      const vw = window.innerWidth, vh = window.innerHeight, s = B.s, W = B.W, H = B.H, dbl = B.landscape;
+      const ml = info.ml, mt = info.mt;
+      const colW = (dbl ? vw / 2 : vw) - 2 * ml;                      // largeur du texte (px écran)
+      const body = info.blocks.find(b => !/^h\d$/.test(b.tag)) || info.blocks[0];
+      const lhRef = body.lh;
+      const hc = Math.max(lhRef * 3, Math.floor((vh - 2 * mt) / lhRef) * lhRef);   // hauteur d'une page, en lignes entières
+      const oy = H / 2 - vh / (2 * s);
+      const top = oy + mt / s;
+      const lefts = dbl ? { r: ml / s, l: W - vw / (2 * s) + ml / s } : { r: W / 2 - vw / (2 * s) + ml / s, l: 0 };
+      const build = () => {
+        const wrap = document.createElement('div');
+        info.blocks.forEach((b, k) => {
+          const next = info.blocks[k + 1];
+          const d = document.createElement('div');
+          const st = d.style;
+          st.margin = '0 0 ' + (Math.max(b.mb, next ? next.mt : 0) / s).toFixed(2) + 'px';
+          st.fontFamily = b.ff; st.fontSize = (b.fs / s).toFixed(3) + 'px'; st.lineHeight = (b.lh / s).toFixed(3) + 'px';
+          st.fontWeight = b.fw; st.fontStyle = b.fst; st.color = b.col;
+          st.textAlign = (b.ta === 'start' ? 'left' : b.ta); st.textIndent = (b.ti / s).toFixed(2) + 'px';
+          st.letterSpacing = (b.ls / s).toFixed(3) + 'px'; st.wordSpacing = (b.ws / s).toFixed(3) + 'px';
+          st.textTransform = b.tt; const hy = info.lang ? b.hy : 'manual'; st.hyphens = hy; st.webkitHyphens = hy;   // sans langue déclarée, le lecteur ne coupe pas les mots
+          d.textContent = b.text;
+          wrap.appendChild(d);
+        });
+        return wrap;
       };
-      let first, second;
-      if (B.landscape) { first = cut(text, per); second = cut(text.slice(first.length).trim(), per); }
-      else { first = ''; second = cut(text, per); }
-      [[L, first], [R, second]].forEach(p => {
-        const el = p[0];
-        el.textContent = p[1];
-        el.style.fontSize = f.toFixed(2) + 'px';
-        el.style.top = topPct.toFixed(1) + '%';
-        el.style.webkitLineClamp = String(lines);
-        el.style.lineClamp = String(lines);
-        if (p[1]) el.classList.add('on');
-      });
+      const setup = (el, left, shift) => {
+        el.style.display = 'block'; el.style.right = 'auto';
+        el.style.left = left.toFixed(2) + 'px'; el.style.top = top.toFixed(2) + 'px';
+        el.style.width = (colW / s).toFixed(2) + 'px'; el.style.height = (hc / s).toFixed(2) + 'px';
+        el.style.webkitLineClamp = 'unset';
+        const w = build(); w.style.transform = 'translateY(' + (-shift / s).toFixed(2) + 'px)';
+        el.textContent = ''; el.appendChild(w);
+        if (info.lang) el.setAttribute('lang', info.lang); else el.removeAttribute('lang');   // mêmes coupures de mots que le lecteur
+        el.classList.add('on');
+      };
+      setup(R, lefts.r, dbl ? hc : 0);                                 // page de droite = la suite de la page de gauche
+      if (dbl) setup(L, lefts.l, 0);
+      try { sinaBkoFillBook(B, info, B.book); } catch (e) { /* ignore */ }
     }
-    // Construit le livre 3D (couverture + feuille + texte) : partagé par l'ouverture et la fermeture
+    // Texte « façon livre » : corps, interlignage, marges, justification, titre courant et folio d'un vrai livre
+    // (calculés d'après les dimensions réelles du livre), pour que les deux pages ressemblent à une vraie double page.
+    function sinaBkoFillBook(B, info, book) {
+      if (!B || !info || !info.blocks || !info.blocks.length || !book) return;
+      const R = B.ov.querySelector('.bko-bk-r'), L = B.ov.querySelector('.bko-bk-l');
+      if (!R || !L) return;
+      const d = sinaGetDims(book), o = sinaOfficial(book);
+      const W = B.W, H = B.H, dbl = B.landscape;
+      const pxcm = W / Math.max(8, d.w || 13);
+      const fs = Math.max(6.4, Math.min(10.5, 0.4 * pxcm));              // ≈ corps 11 pt
+      const mt = H * 0.085, mb = H * 0.105, mIn = W * 0.125, mOut = W * 0.09;
+      const colW = W - mIn - mOut;
+      const nL = Math.max(8, Math.floor((H - mt - mb) / (fs * 1.45)));
+      const lh = (H - mt - mb) / nL, hc = lh * nL;                       // hauteur de page = nombre entier de lignes
+      const FF = "'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,'Times New Roman',serif";
+      const body = info.blocks.find(b => !/^h\d$/.test(b.tag)) || info.blocks[0];
+      const bfs = body.fs || 16;
+      const flow = (blocks) => {
+        const wrap = document.createElement('div');
+        wrap.style.display = 'flow-root';
+        let afterHead = true;
+        blocks.forEach(b => {
+          const head = /^h\d$/.test(b.tag) || (b.fs > bfs * 1.25 && b.text.length < 140);
+          const dv = document.createElement('div'), st = dv.style;
+          st.fontFamily = FF; st.margin = '0';
+          if (head) {
+            const ratio = Math.max(1.12, Math.min(1.7, b.fs / bfs));
+            const k = ratio > 1.35 ? 2 : 1;
+            st.fontSize = (fs * ratio).toFixed(2) + 'px'; st.lineHeight = (lh * k).toFixed(3) + 'px';
+            st.fontWeight = '700'; st.textAlign = 'center'; st.textIndent = '0';
+            st.margin = (lh * 2).toFixed(3) + 'px 0 ' + lh.toFixed(3) + 'px';
+            afterHead = true;
+          } else {
+            st.fontSize = fs.toFixed(2) + 'px'; st.lineHeight = lh.toFixed(3) + 'px';
+            st.fontWeight = /^[6-9]\d\d$/.test(String(b.fw)) || b.fw === 'bold' ? '700' : '400';
+            st.fontStyle = b.fst === 'italic' ? 'italic' : 'normal';
+            st.textAlign = 'justify'; st.textIndent = afterHead ? '0' : (fs * 1.2).toFixed(2) + 'px';
+            afterHead = false;
+          }
+          dv.textContent = b.text;
+          wrap.appendChild(dv);
+        });
+        return wrap;
+      };
+      const prog = Math.max(0, Math.min(1, (parseFloat(book.progress) || 0) / 100));
+      const total = Math.max(40, d.pages || 300);
+      const n = Math.max(1, Math.round(prog * total));
+      let lN, rN;
+      if (dbl) { lN = n % 2 === 0 ? n : n + 1; rN = lN + 1; } else { rN = n % 2 === 1 ? n : n + 1; lN = rN - 1; }
+      // shift : décalage (px) du texte ; null = page « précédente » dont le texte doit finir au bas de la page
+      const page = (el, recto, blocks, shift, no) => {
+        el.textContent = '';
+        const show = blocks && blocks.length;
+        if (show) {
+          const bd = document.createElement('div'); bd.className = 'bk-body';
+          bd.style.left = (recto ? mIn : mOut).toFixed(2) + 'px'; bd.style.top = mt.toFixed(2) + 'px';
+          bd.style.width = colW.toFixed(2) + 'px'; bd.style.height = hc.toFixed(2) + 'px';
+          if (info.lang) bd.setAttribute('lang', info.lang);
+          const w = flow(blocks);
+          bd.appendChild(w); el.appendChild(bd);
+          if (shift === null) {
+            const hh = w.offsetHeight;
+            if (hh > hc) shift = Math.ceil((hh - hc) / lh - 0.01) * lh; else shift = 0;
+          }
+          if (shift) w.style.transform = 'translateY(' + (-shift).toFixed(2) + 'px)';
+          const run = document.createElement('div'); run.className = 'bk-run';
+          run.style.cssText = 'top:' + (mt * 0.45).toFixed(2) + 'px;font-size:' + (fs * 0.78).toFixed(2) + 'px;font-family:' + FF + ';padding:0 ' + (recto ? mOut : mIn).toFixed(1) + 'px 0 ' + (recto ? mIn : mOut).toFixed(1) + 'px';
+          run.textContent = recto ? o.title : (o.author || o.title);
+          el.appendChild(run);
+          if (no >= 1) {
+            const fo = document.createElement('div'); fo.className = 'bk-folio';
+            fo.style.cssText = 'bottom:' + (mb * 0.42).toFixed(2) + 'px;font-size:' + (fs * 0.85).toFixed(2) + 'px;font-family:' + FF;
+            fo.textContent = String(no);
+            el.appendChild(fo);
+          }
+        }
+        el.classList.add('on');
+      };
+      if (dbl) { page(L, false, info.blocks, 0, lN); page(R, true, info.blocks, hc, rN); }
+      else { page(R, true, info.blocks, 0, rN); page(L, false, info.prev || [], null, lN); }
+    }
+    // Construit le livre 3D (couverture, dos, tranche, pages, texte) : partagé par l'ouverture et la fermeture
+    const SINA_PERSP = 1400;
     function sinaBkoBuild(book) {
       const d = sinaGetDims(book), c = sinaSpineColorSync(book), o = sinaOfficial(book);
       const coverSrc = book.coverUrl || d.cover || '';
       let H = Math.min(window.innerHeight * 0.52, 430), W = H * (d.w / d.h);
       const maxW = Math.min(window.innerWidth * 0.58, 290);
       if (W > maxW) { W = maxW; H = W * d.h / d.w; }
-      const vw = window.innerWidth, vh = window.innerHeight, landscape = vw > vh;
-      // Zoom final : paysage / ordinateur → double page ; portrait / téléphone → une seule page.
-      const s = landscape ? Math.max(vw / (2 * W), vh / H) : Math.max(vw / W, vh / H);
-      // Couleurs de page = réglages actuels du lecteur (couleur de fond, couleur du texte, image de fond éventuelle)
+      // Épaisseur du livre : exactement celle de sa tranche sur l'étagère (le livre se range alors pile à sa place)
+      const S = window.innerWidth < 520 ? 8.2 : 10.4;
+      const sShelf = d.h * S / H;
+      const wShelf = Math.max(18, Math.round(d.t * S));
+      const D = Math.max(W * 0.07, Math.min(W * 0.42, wShelf / sShelf));
+      const sfs = Math.max(8, Math.min(13, Math.round(wShelf * 0.46)));
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const landscape = vw > vh;           // écran large : double page ; portrait : une page
+      const sT = landscape ? Math.max(vw / (2 * W), vh / H) : Math.max(vw / W, vh / H);   // échelle réelle visée à l'écran
+      // Épaisseur réelle du livre ouvert : le bloc de gauche = pages déjà lues, celui de droite = pages restantes
+      // (proportionnels à la progression de lecture ; l'épaisseur totale D vient du nombre de pages du livre).
+      const prog = Math.max(0.03, Math.min(0.97, (parseFloat(book.progress) || 0) / 100));
+      const cb = Math.max(1.5, Math.min(4, D * 0.07));                 // épaisseur d'un plat de couverture
+      const inner = Math.max(2, D - 2 * cb);                           // épaisseur du bloc de pages
+      const Ls = inner * prog, Rs = inner - Ls;                        // pages lues (gauche) / restantes (droite)
+      const zr = -D / 2 + cb + Rs;                                     // dessus du bloc de droite (= feuille de droite)
+      const zc = zr - Ls;                                              // plan de la couverture ouverte : les deux pages affleurent au même niveau
+      const ec = (zr - D / 2) / 2, ek = (zr + D / 2) / D;              // centre / échelle des flancs du bloc de droite une fois ouvert
+      const osc = Math.max(0.55, Math.min(1.5, window.innerWidth * 0.95 / (2 * W), window.innerHeight * 0.78 / H));   // échelle du livre posé ouvert : la double page tient à l'écran
+      const zp = zr;                       // profondeur de la feuille : corrige l'agrandissement dû à la perspective
+      const sCss = SINA_PERSP * sT / (SINA_PERSP + sT * zp);
       let pgBg = '#ffffff', pgFg = '#222222', pgImg = 'none', ff = 'Georgia, serif';
       try {
         pgBg = document.getElementById('readerBgCol').value || pgBg;
@@ -11614,34 +11856,77 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       ov.className = 'bko-overlay';
       ov.id = 'bkoOverlay';
       ov.style.setProperty('--pg-bg', pgBg); ov.style.setProperty('--pg-fg', pgFg); ov.style.setProperty('--pg-img', pgImg); ov.style.setProperty('--bko-ff', ff);
-      const lang = sinaEsc(o.lang || 'fr');
+      const lang = sinaEsc(o.lang || '');
       ov.innerHTML =
-        '<div class="bko-stage"><div class="bko-book" style="--w:' + W.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--sp-bg:' + c.bg + ';--sp-fg:' + c.fg +
-          ';--zs:' + s.toFixed(3) + ';--zx:' + (landscape ? s * W / 2 : 0).toFixed(1) + 'px">' +
-          '<div class="bko-pages"><div class="bko-txt bko-txt-r" lang="' + lang + '"></div></div>' +
+        '<div class="bko-stage"><div class="bko-book" style="--w:' + W.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--d:' + D.toFixed(1) + 'px;--u:' + (1 / sShelf).toFixed(4) + 'px;--sfs:' + sfs +
+          ';--sp-bg:' + c.bg + ';--sp-top:' + (c.top || c.bg) + ';--sp-bot:' + (c.bot || c.bg) + ';--sp-fg:' + c.fg +
+          ';--zr:' + zr.toFixed(2) + 'px;--zc:' + zc.toFixed(2) + 'px;--ls:' + Ls.toFixed(2) + 'px;--ec:' + ec.toFixed(2) + 'px;--ek:' + ek.toFixed(4) + ';--os:' + osc.toFixed(3) + ';--zs:' + sCss.toFixed(4) + ';--zx:' + (landscape ? sCss * W / 2 : 0).toFixed(1) + 'px">' +
+          '<div class="bko-shadow"></div>' +
+          '<div class="bko-face bko-back"></div>' +
+          '<div class="bko-face bko-spine"><span class="sp-title">' + sinaEsc(o.title) + '</span>' + (wShelf >= 22 && o.author ? '<span class="sp-author">' + sinaEsc(o.author) + '</span>' : '') + '</div>' +
+          '<div class="bko-face bko-edge"></div><div class="bko-face bko-top"></div><div class="bko-face bko-bot"></div>' +
+          '<div class="bko-face bko-pages"><div class="bko-txt bko-txt-r"></div><div class="bko-bk bko-bk-r"></div></div>' +
           '<div class="bko-cover">' +
-            '<div class="bko-front">' + (coverSrc ? '<img src="' + sinaEsc(coverSrc) + '" alt="" draggable="false">' : '<div class="bko-fallback">' + sinaEsc(o.title) + '</div>') + '</div>' +
-            '<div class="bko-inside"><div class="bko-txt bko-txt-l" lang="' + lang + '"></div></div>' +
+            '<div class="bko-face bko-front">' + (coverSrc ? '<img src="' + sinaEsc(coverSrc) + '" alt="" draggable="false">' : '<div class="bko-fallback">' + sinaEsc(o.title) + '</div>') + '<i class="bko-lit"></i></div>' +
+            '<div class="bko-face bko-inside"><i class="bko-lit"></i></div>' +
+            '<div class="bko-face bko-lpg"><div class="bko-txt bko-txt-l"></div><div class="bko-bk bko-bk-l"></div><i class="bko-lit"></i></div>' +
+            '<div class="bko-face bko-ltop"></div><div class="bko-face bko-lbot"></div><div class="bko-face bko-ledge"></div>' +
           '</div>' +
         '</div></div>';
-      return { ov: ov, W: W, H: H, s: s, landscape: landscape };
+      // La tranche / le dos prennent la couleur réelle de la couverture (calculée si elle ne l'était pas encore)
+      try {
+        sinaComputeSpineColor(book).then(cc => {
+          const bk = ov.querySelector('.bko-book'); if (!bk || !cc) return;
+          bk.style.setProperty('--sp-bg', cc.bg); bk.style.setProperty('--sp-top', cc.top || cc.bg); bk.style.setProperty('--sp-bot', cc.bot || cc.bg); bk.style.setProperty('--sp-fg', cc.fg);
+        });
+      } catch (e) { /* ignore */ }
+      return { ov: ov, W: W, H: H, D: D, s: sT, landscape: landscape, lang: lang, book: book };
     }
 
-    // Animation d'ouverture : on montre d'abord la couverture en 3D, puis elle s'ouvre pendant que le livre se charge.
+    // Animation d'ouverture : le livre sort de sa place (étagère, carrousel ou grille), se tourne vers nous, s'ouvre sur la
+    // page lue pendant que le livre se charge, puis la double page se zoome.
     function sinaOpenBookWithAnimation(book) {
       if (!sinaBkoEnabled() || __bkoBusy) { openBookReader(book); return; }
       __bkoBusy = true;
+      // On attend (très brièvement) la vraie couleur de la tranche : sans elle, la tranche changerait de couleur en plein vol
+      let started = false;
+      const go = () => { if (started) return; started = true; sinaOpenBookRun(book); };
+      try { Promise.race([sinaComputeSpineColor(book).catch(() => null), new Promise(r => setTimeout(r, 280))]).then(go, go); }
+      catch (e) { go(); }
+    }
+    function sinaOpenBookRun(book) {
       let B;
       try { B = sinaBkoBuild(book); }
       catch (e) { __bkoBusy = false; openBookReader(book); return; }
       const ov = B.ov;
+      let target = null, prevVis = '';
+      try { target = sinaBkoFindTarget(book.id); if (target) sinaBkoRevealTarget(target); } catch (e) { target = null; }
       document.body.appendChild(ov);
+      // Vol d'entrée : le livre part de sa place (sa tranche à l'étagère) et vient se poser devant nous, en se tournant
+      let flew = false;
+      const bk = ov.querySelector('.bko-book'), stage = ov.querySelector('.bko-stage');
+      if (target && bk && stage && bk.animate) {
+        try {
+          const plan = sinaBkoFlyPlan(B, target);
+          prevVis = target.el.style.visibility || '';
+          target.el.style.visibility = 'hidden';
+          ov.classList.add('flyin');
+          const dur = 840, easing = 'cubic-bezier(.3,.05,.2,1)';
+          bk.animate(plan.frames.slice().reverse().map(fr => ({ transform: fr.transform, offset: 1 - fr.offset })), { duration: dur, easing: easing });
+          stage.animate([{ perspectiveOrigin: plan.ox + 'px ' + plan.oy + 'px' }, { perspectiveOrigin: '50% 50%' }], { duration: dur, easing: easing });
+          flew = true;
+          setTimeout(() => ov.classList.remove('flyin'), dur + 40);
+        } catch (e) { flew = false; ov.classList.remove('flyin'); }
+      }
       let done = false;
       const finish = () => {
         if (done) return; done = true;
         clearInterval(poll);
         ov.classList.add('out');
-        setTimeout(() => { ov.remove(); __bkoBusy = false; }, 420);
+        setTimeout(() => {
+          if (target) { try { target.el.style.visibility = prevVis; } catch (e) { /* ignore */ } }
+          ov.remove(); __bkoBusy = false;
+        }, 420);
       };
       requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('in')));
       let loaded = false, minElapsed = false;
@@ -11649,18 +11934,19 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const prevRend = renditionInstance;
       setTimeout(() => {
         Promise.resolve().then(() => openBookReader(book)).catch(() => { }).then(() => { loaded = true; check(); });
-      }, 420);
-      // Dès que le lecteur a affiché le livre, on recopie son vrai texte (minuscule) sur les pages
+      }, flew ? 620 : 420);
+      // Dès que le lecteur a affiché le livre, on recopie son vrai texte sur les pages
       let tries = 0, filled = false;
       const poll = setInterval(() => {
-        if (filled || done || ++tries > 40) { clearInterval(poll); return; }
-        const t = sinaBkoGrabText(7000, prevRend);
-        if (t.length > 120) { filled = true; clearInterval(poll); sinaBkoFillText(B, t); }
+        if (filled || done || ++tries > 50) { clearInterval(poll); return; }
+        const t = sinaBkoGrab(prevRend);
+        if (t && t.chars > 120) { filled = true; clearInterval(poll); sinaBkoFillText(B, t); }
       }, 150);
-      setTimeout(() => ov.classList.add('open'), 700);
-      setTimeout(() => ov.classList.add('zoom'), 1450);
-      setTimeout(() => { minElapsed = true; check(); }, 2300);
-      setTimeout(finish, 9000);   // filet de sécurité
+      const tOpen = flew ? 940 : 700;
+      setTimeout(() => ov.classList.add('open'), tOpen);
+      setTimeout(() => ov.classList.add('zoom'), tOpen + 800);
+      setTimeout(() => { minElapsed = true; check(); }, tOpen + 1700);
+      setTimeout(finish, 9500);   // filet de sécurité
     }
 
     // Où remettre le livre à la fermeture : sa case dans l'étagère, le carrousel ou la grille (sinon une carte de l'accueil)
@@ -11668,7 +11954,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const e = (window.CSS && CSS.escape) ? CSS.escape(String(id)) : String(id);
       const list = [
         ['shelf', '.shelf-book[data-id="' + e + '"]'],
-        ['shelf', '.shelf-flat[data-id="' + e + '"]'],
+        ['flat', '.shelf-flat[data-id="' + e + '"]'],
         ['card', '.book-card-3d[data-book-id="' + e + '"] .book-cover'],
         ['card', '#ccard_' + e + ' .continue-card-cover'],
         ['card', '#pcard_' + e + ' .prev-card-cover']
@@ -11693,7 +11979,40 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       } catch (e) { /* ignore */ }
     }
 
-    // Animation de fermeture : le livre (page zoomée) se referme, puis retourne sur l'étagère / le carrousel / la grille.
+    // Animation de fermeture : le livre (double page zoomée) se referme, puis retourne sur l'étagère / le carrousel / la grille.
+    // Calcule la trajectoire (en 3D) du livre fermé vers sa place : sur l'étagère il se tourne et montre sa tranche.
+    // Le point de fuite de la perspective glisse en même temps vers la place visée : le livre y arrive donc bien « de face »
+    // (sa tranche parfaitement à plat sur l'étagère), sans voir ses côtés comme si on le regardait de biais.
+    function sinaBkoFlyPlan(B, t) {
+      const vw = window.innerWidth, vh = window.innerHeight, P = SINA_PERSP;
+      const r = t.el.getBoundingClientRect();
+      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+      const cx = ox - vw / 2, cy = oy - vh / 2;
+      let sx, sy, rz = 0, ry = 0, zf;
+      if (t.kind === 'shelf') { sx = sy = r.height / B.H; ry = 90; zf = B.W / 2 * sy; }
+      else if (t.kind === 'flat') { sx = sy = r.width / B.H; rz = -90; ry = 90; zf = B.W / 2 * sy; }
+      else {
+        sx = r.width / B.W; sy = r.height / B.H;
+        const car = t.el.closest && t.el.closest('.lib-carousel > .book-card-3d');   // carrousel : la carte est inclinée selon sa place
+        const m = car && /rotateY\((-?[\d.]+)deg\)/.exec(car.style.transform || '');
+        if (m) { ry = parseFloat(m[1]); sx = sy = r.height / B.H; }
+        zf = B.D / 2 * sy;
+      }
+      const k = P / (P - zf);                                   // la perspective grossit un peu ce qui est en avant : on compense
+      const YAW = 30, PITCH = -8;                               // posture du livre posé devant nous
+      const f = (tx, ty, ax, ay, a, b, c) => 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale3d(' + ax.toFixed(4) + ',' + ay.toFixed(4) + ',' + ay.toFixed(4) + ') rotateZ(' + a.toFixed(2) + 'deg) rotateY(' + b.toFixed(2) + 'deg) rotateX(' + c.toFixed(2) + 'deg)';
+      const ex = sx / k, ey = sy / k;
+      const lerp = (a, b, u) => a + (b - a) * u;
+      const at = (u, lift, pitch) => f(cx * u, cy * u - lift, lerp(1, ex, u) * (1 + 0.06 * Math.sin(Math.PI * u)), lerp(1, ey, u) * (1 + 0.06 * Math.sin(Math.PI * u)), rz * u, lerp(YAW, ry, u), pitch);
+      const frames = [
+        { transform: at(0, 0, PITCH), offset: 0 },
+        { transform: at(0.28, 46, -10), offset: 0.28 },
+        { transform: at(0.62, 34, -6), offset: 0.62 },
+        { transform: at(0.9, 7, -1), offset: 0.9 },
+        { transform: f(cx, cy, ex, ey, rz, ry, 0), offset: 1 }
+      ];
+      return { frames: frames, ox: ox, oy: oy };
+    }
     function sinaCloseBookWithAnimation(book) {
       __bkoBusy = true;
       let coreDone = false, finished = false, target = null, prevVis = '';
@@ -11703,7 +12022,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       let B;
       try { B = sinaBkoBuild(book); } catch (e) { __bkoBusy = false; runCore(); return; }
       const ov = B.ov;
-      const txt = sinaBkoGrabText(7000);                     // à prendre AVANT de fermer le lecteur
+      const txt = sinaBkoGrab();                              // à prendre AVANT de fermer le lecteur
       const end = () => {
         if (finished) return; finished = true;
         timers.forEach(clearTimeout);
@@ -11716,7 +12035,6 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         ov.style.opacity = '0';
         document.body.appendChild(ov);
         sinaBkoFillText(B, txt);
-        ov.querySelectorAll('.bko-txt').forEach(el => { el.style.transition = 'none'; });
         void ov.offsetWidth;
         ov.classList.remove('nt');
         ov.style.transition = 'opacity .2s ease';
@@ -11736,34 +12054,25 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }, 230);
       // 2) la double page se dézoome, 3) la couverture se referme
       later(() => ov.classList.remove('zoom'), 300);
-      later(() => ov.classList.remove('open'), 880);
-      // 4) le livre fermé retourne à sa place
+      later(() => ov.classList.remove('open'), 900);
+      // 4) le livre fermé retourne à sa place (arc dans les airs puis il se pose)
       later(() => {
         let t = target;
         if (t) { const g = sinaBkoFindTarget(book.id); if (g) { if (g.el !== t.el) { t.el.style.visibility = prevVis; g.el.style.visibility = 'hidden'; } t = target = g; } }
         const bk = ov.querySelector('.bko-book');
-        if (t && bk) {
-          const r = t.el.getBoundingClientRect();
-          const vw = window.innerWidth, vh = window.innerHeight;
-          let sx = r.width / B.W, sy = r.height / B.H, ry = 0;
-          if (t.kind === 'shelf') { sx = sy = r.height / B.H; ry = 78; }   // sur l'étagère : le livre se tourne et montre sa tranche
-          else {
-            const car = t.el.closest && t.el.closest('.lib-carousel > .book-card-3d');   // carrousel : la carte est inclinée / réduite selon sa place
-            const m = car && /rotateY\((-?[\d.]+)deg\)/.exec(car.style.transform || '');
-            if (m) { ry = parseFloat(m[1]); sx = sy = r.height / B.H; }
-          }
-          bk.style.setProperty('--fx', (r.left + r.width / 2 - vw / 2).toFixed(1) + 'px');
-          bk.style.setProperty('--fy', (r.top + r.height / 2 - vh / 2).toFixed(1) + 'px');
-          bk.style.setProperty('--fsx', sx.toFixed(4)); bk.style.setProperty('--fsy', sy.toFixed(4));
-          bk.style.setProperty('--fry', ry + 'deg');
-        } else {
-          bk && bk.style.setProperty('--fsx', '0.9'); bk && bk.style.setProperty('--fsy', '0.9');
-          ov.classList.add('nofly');
-        }
         ov.classList.add('fly');
-      }, 1450);
-      later(end, 2120);
-      later(end, 6000);                                       // filet de sécurité
+        if (!bk) return;
+        try {
+          if (t) {
+            const plan = sinaBkoFlyPlan(B, t), dur = 900, easing = 'cubic-bezier(.4,0,.2,1)';
+            bk.animate(plan.frames, { duration: dur, easing: easing, fill: 'forwards' });
+            const st = ov.querySelector('.bko-stage');
+            if (st) st.animate([{ perspectiveOrigin: '50% 50%' }, { perspectiveOrigin: plan.ox + 'px ' + plan.oy + 'px' }], { duration: dur, easing: easing, fill: 'forwards' });
+          } else bk.animate([{ transform: 'translate(0,0) scale(1) rotateY(30deg) rotateX(-8deg)', opacity: 1 }, { transform: 'translate(0,20px) scale(.9) rotateY(42deg) rotateX(-10deg)', opacity: 0 }], { duration: 500, fill: 'forwards' });
+        } catch (e) { /* ignore */ }
+      }, 1520);
+      later(end, 2560);
+      later(end, 6500);                                       // filet de sécurité
     }
 
     function openBookById(id) {
@@ -20100,7 +20409,85 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return { bg: 'hsl(' + hue + ',38%,32%)', fg: '#fff' };
     }
     function sinaSpineColorSync(book) { return __spineColors[book.id] || sinaHashColor(book); }
+    function sinaSpineFromAccents(acc) {
+      const c = acc.c1;
+      const col = 'hsl(' + Math.round(c.h) + ',' + Math.round(c.s * 100) + '%,' + Math.round(c.l * 100) + '%)';
+      return { bg: col, top: col, bot: col, fg: c.l > 0.6 ? '#222' : '#fff' };
+    }
+    // Couleur de la tranche / du dos : mêmes couleurs vives de la couverture que le dégradé des cartes « Continuer »
+    // Couleur EXACTE de la couverture : la teinte réellement dominante, sans retouche de luminosité ni de saturation,
+    // pour que la tranche et le dos soient homogènes avec la couverture.
+    function sinaCoverExactColor(src) {
+      return new Promise(resolve => {
+        if (!src) { resolve(null); return; }
+        const img = new Image();
+        if (/^https?:/i.test(src)) img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const S = 40, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+            const ctx = cv.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, S, S);
+            const px = ctx.getImageData(0, 0, S, S).data;
+            const bins = new Map();
+            for (let i = 0; i < px.length; i += 4) {
+              if (px[i + 3] < 200) continue;
+              const key = ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
+              let b = bins.get(key);
+              if (!b) { b = { n: 0, r: 0, g: 0, b: 0 }; bins.set(key, b); }
+              b.n++; b.r += px[i]; b.g += px[i + 1]; b.b += px[i + 2];
+            }
+            // couleur la plus présente (en regroupant les nuances voisines)
+            let bestKey = -1, bestScore = 0;
+            bins.forEach((b, key) => {
+              const kr = key >> 8, kg = (key >> 4) & 15, kb = key & 15;
+              let sc = 0;
+              for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (let e = -1; e <= 1; e++) {
+                const nb = bins.get((((kr + a) & 15) << 8) | (((kg + c) & 15) << 4) | ((kb + e) & 15));
+                if (nb && kr + a >= 0 && kr + a < 16 && kg + c >= 0 && kg + c < 16 && kb + e >= 0 && kb + e < 16) sc += nb.n;
+              }
+              if (sc > bestScore) { bestScore = sc; bestKey = key; }
+            });
+            if (bestKey < 0) { resolve(null); return; }
+            const kr = bestKey >> 8, kg = (bestKey >> 4) & 15, kb = bestKey & 15;
+            let n = 0, r = 0, g = 0, b = 0;
+            for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (let e = -1; e <= 1; e++) {
+              if (kr + a < 0 || kr + a > 15 || kg + c < 0 || kg + c > 15 || kb + e < 0 || kb + e > 15) continue;
+              const nb = bins.get(((kr + a) << 8) | ((kg + c) << 4) | (kb + e));
+              if (nb) { n += nb.n; r += nb.r; g += nb.g; b += nb.b; }
+            }
+            if (!n) { resolve(null); return; }
+            r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+            const col = 'rgb(' + r + ',' + g + ',' + b + ')';
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            resolve({ bg: col, top: col, bot: col, fg: lum > 0.6 ? '#222' : '#fff' });
+          } catch (e) { resolve(null); }
+        };
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
     function sinaComputeSpineColor(book) {
+      if (__spineColors[book.id]) return Promise.resolve(__spineColors[book.id]);
+      const src = book.coverUrl || (sinaDimsStore()[book.id] || {}).cover || '';
+      if (!src) return sinaComputeSpineColorAcc(book);
+      return sinaCoverExactColor(src).then(c => {
+        if (__spineColors[book.id]) return __spineColors[book.id];
+        if (c) { __spineColors[book.id] = c; return c; }
+        return sinaComputeSpineColorAcc(book);
+      }, () => sinaComputeSpineColorAcc(book));
+    }
+    function sinaComputeSpineColorAcc(book) {
+      if (__spineColors[book.id]) return Promise.resolve(__spineColors[book.id]);
+      const src = book.coverUrl || (sinaDimsStore()[book.id] || {}).cover || '';
+      if (!src || typeof getCoverAccents !== 'function') return sinaComputeSpineColorOld(book);
+      return getCoverAccents(src).then(acc => {
+        if (__spineColors[book.id]) return __spineColors[book.id];
+        if (!acc || !acc.c1) return sinaComputeSpineColorOld(book);
+        __spineColors[book.id] = sinaSpineFromAccents(acc);
+        return __spineColors[book.id];
+      }, () => sinaComputeSpineColorOld(book));
+    }
+    function sinaComputeSpineColorOld(book) {
       if (__spineColors[book.id]) return Promise.resolve(__spineColors[book.id]);
       return new Promise(resolve => {
         const coverSrc = book.coverUrl || (sinaDimsStore()[book.id] || {}).cover || '';
@@ -20119,13 +20506,221 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
             let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
             if (lum > 0.8) { r = Math.round(r * .8); g = Math.round(g * .8); b = Math.round(b * .8); lum *= .8; }
-            __spineColors[book.id] = { bg: 'rgb(' + r + ',' + g + ',' + b + ')', top: topC, bot: botC, fg: lum > 0.55 ? '#222' : '#fff' };
+            __spineColors[book.id] = { bg: 'rgb(' + r + ',' + g + ',' + b + ')', top: 'rgb(' + r + ',' + g + ',' + b + ')', bot: 'rgb(' + r + ',' + g + ',' + b + ')', fg: lum > 0.6 ? '#222' : '#fff' };
           } catch (e) { __spineColors[book.id] = sinaHashColor(book); }
           resolve(__spineColors[book.id]);
         };
         img.onerror = () => { __spineColors[book.id] = sinaHashColor(book); resolve(__spineColors[book.id]); };
         img.src = coverSrc;
       });
+    }
+
+    // ===== Étagères : déplacer les livres (debout, couchés, empilés, où on veut) =====
+    const SHELF_LAYOUT_KEY = 'sinaread_shelf_layout';
+    const SHELF_PILE_MAX = 6;
+    function sinaShelfSaved() { try { const v = JSON.parse(localStorage.getItem(SHELF_LAYOUT_KEY) || 'null'); return Array.isArray(v) ? v : null; } catch (e) { return null; } }
+    function sinaShelfSave(entries) { try { localStorage.setItem(SHELF_LAYOUT_KEY, JSON.stringify(entries)); } catch (e) { /* ignore */ } }
+    function sinaShelfClear() { try { localStorage.removeItem(SHELF_LAYOUT_KEY); } catch (e) { /* ignore */ } }
+    function sinaShelfReset() { sinaShelfClear(); libShelfLayout(); }
+    // Liste ordonnée des « places » de l'étagère : { t:'s', id } = livre debout ; { t:'p', ids:[bas…haut] } = pile de livres couchés
+    function sinaShelfEntries(books) {
+      const byId = {}; books.forEach(b => { byId[b.id] = b; });
+      const saved = sinaShelfSaved();
+      const entries = [];
+      if (saved) {
+        const used = {};
+        saved.forEach(e => {
+          if (e && e.t === 's' && byId[e.id] && !used[e.id]) { used[e.id] = 1; entries.push({ t: 's', id: e.id }); }
+          else if (e && e.t === 'p') {
+            const ids = (e.ids || []).filter(id => byId[id] && !used[id]);
+            ids.forEach(id => { used[id] = 1; });
+            if (ids.length) entries.push({ t: 'p', ids: ids });
+          }
+        });
+        books.forEach(b => { if (!used[b.id]) entries.push({ t: 's', id: b.id }); });   // nouveaux livres : debout, à la fin
+        return entries;
+      }
+      let pile = null;                                                  // rangement automatique (comme avant)
+      books.forEach(b => {
+        if (sinaHash(b.id) % 7 === 0) {
+          if (!pile || pile.ids.length >= 3) { pile = { t: 'p', ids: [] }; entries.push(pile); }
+          pile.ids.push(b.id);
+        } else { pile = null; entries.push({ t: 's', id: b.id }); }
+      });
+      return entries;
+    }
+    function sinaShelfFind(entries, id) { return entries.findIndex(e => e.t === 's' ? e.id === id : e.ids.indexOf(id) >= 0); }
+    function sinaShelfIsFlat(id) {
+      const grid = document.getElementById('libraryGrid'); if (!grid) return false;
+      const en = sinaShelfEntries(grid.__shelfBooks || []); const i = sinaShelfFind(en, id);
+      return i >= 0 && en[i].t === 'p';
+    }
+    // Déplace un livre : tg = { kind:'pile', refId, above } | { kind:'stand', refId, after } | { kind:'floor', refId, after }
+    function sinaShelfMove(dragId, tg) {
+      const grid = document.getElementById('libraryGrid'); if (!grid) return false;
+      const entries = sinaShelfEntries(grid.__shelfBooks || []);
+      const i0 = sinaShelfFind(entries, dragId); if (i0 < 0) return false;
+      const e0 = entries[i0];
+      if (e0.t === 's') entries.splice(i0, 1);
+      else { e0.ids = e0.ids.filter(x => x !== dragId); if (!e0.ids.length) entries.splice(i0, 1); }
+      let ri = tg.refId ? sinaShelfFind(entries, tg.refId) : -1;
+      if (tg.refId && ri < 0) return false;
+      if (tg.kind === 'pile') {
+        const p = entries[ri];
+        if (p.t === 'p' && p.ids.length < SHELF_PILE_MAX) { p.ids.splice(p.ids.indexOf(tg.refId) + (tg.above ? 1 : 0), 0, dragId); }
+        else entries.splice(ri + 1, 0, { t: 'p', ids: [dragId] });
+      } else {
+        const ent = tg.kind === 'stand' ? { t: 's', id: dragId } : { t: 'p', ids: [dragId] };
+        if (ri < 0) entries.push(ent); else entries.splice(ri + (tg.after ? 1 : 0), 0, ent);
+      }
+      sinaShelfSave(entries);
+      libShelfLayout();
+      const el = grid.querySelector('[data-id="' + ((window.CSS && CSS.escape) ? CSS.escape(String(dragId)) : dragId) + '"]');
+      if (el) { el.classList.add('shelf-landed'); setTimeout(() => el.classList.remove('shelf-landed'), 600); }
+      return true;
+    }
+    // Coucher un livre debout / remettre debout un livre couché (bouton de la fiche du livre)
+    function sinaShelfToggleOrient(id) {
+      const grid = document.getElementById('libraryGrid'); if (!grid) return;
+      const entries = sinaShelfEntries(grid.__shelfBooks || []);
+      const i = sinaShelfFind(entries, id); if (i < 0) return;
+      const e = entries[i];
+      if (e.t === 's') entries.splice(i, 1, { t: 'p', ids: [id] });
+      else {
+        e.ids = e.ids.filter(x => x !== id);
+        if (e.ids.length) entries.splice(i + 1, 0, { t: 's', id: id }); else entries.splice(i, 1, { t: 's', id: id });
+      }
+      sinaShelfSave(entries); libShelfLayout();
+    }
+    let __shd = null;                      // glisser-déposer en cours
+    function sinaShelfEntryId(el) {
+      if (!el) return null;
+      if (el.classList.contains('shelf-book')) return el.getAttribute('data-id');
+      const f = el.querySelector('.shelf-flat'); return f ? f.getAttribute('data-id') : null;
+    }
+    function sinaShelfTarget(x, y, dragId) {
+      const els = document.elementsFromPoint(x, y);
+      const has = (e, c) => e.classList && e.classList.contains(c);
+      let el = els.find(e => has(e, 'shelf-flat'));
+      if (el) {
+        const id = el.getAttribute('data-id'); if (id === dragId) return { kind: 'self' };
+        const r = el.getBoundingClientRect(), above = y < r.top + r.height / 2;
+        return { kind: 'pile', refId: id, above: above, mark: { l: r.left - 4, t: above ? r.top - 3 : r.bottom - 2, w: r.width + 8, h: 5 } };
+      }
+      el = els.find(e => has(e, 'shelf-pile'));
+      if (el) {
+        const fl = el.querySelectorAll('.shelf-flat'), top = fl[fl.length - 1], id = top.getAttribute('data-id');
+        if (id === dragId) return { kind: 'self' };
+        const r = top.getBoundingClientRect();
+        return { kind: 'pile', refId: id, above: true, mark: { l: r.left - 4, t: r.top - 3, w: r.width + 8, h: 5 } };
+      }
+      el = els.find(e => has(e, 'shelf-book'));
+      if (el) {
+        const id = el.getAttribute('data-id'); if (id === dragId) return { kind: 'self' };
+        const r = el.getBoundingClientRect(), after = x > r.left + r.width / 2;
+        return { kind: 'stand', refId: id, after: after, mark: { l: (after ? r.right : r.left) - 2, t: r.top, w: 5, h: r.height } };
+      }
+      const rows = Array.prototype.slice.call(document.querySelectorAll('#libraryGrid .shelf-row'));
+      let row = null, best = 1e9;
+      rows.forEach(rw => { const r = rw.getBoundingClientRect(); const d = y < r.top ? r.top - y : (y > r.bottom ? y - r.bottom : 0); if (d < best) { best = d; row = rw; } });
+      if (!row || best > 50) return null;
+      const kids = Array.prototype.slice.call(row.querySelectorAll('.shelf-items > .shelf-book, .shelf-items > .shelf-pile'));
+      const pr = row.querySelector('.shelf-plank').getBoundingClientRect();
+      if (!kids.length) return { kind: 'floor', refId: null, after: true, mark: { l: x - 30, t: pr.top - 6, w: 60, h: 5 } };
+      let ref = kids[kids.length - 1], after = true;
+      for (let i = 0; i < kids.length; i++) { const r = kids[i].getBoundingClientRect(); if (r.left + r.width / 2 > x) { ref = kids[i]; after = false; break; } }
+      const rid = sinaShelfEntryId(ref);
+      if (rid === dragId && ref.classList.contains('shelf-pile') && ref.querySelectorAll('.shelf-flat').length === 1) return { kind: 'self' };
+      const rr = ref.getBoundingClientRect();
+      return { kind: 'floor', refId: rid, after: after, mark: { l: (after ? rr.right : rr.left) - 30, t: pr.top - 6, w: 60, h: 5 } };
+    }
+    function sinaShelfShowMark(tg) {
+      const m = __shd && __shd.mark; if (!m) return;
+      if (!tg || tg.kind === 'self' || !tg.mark) { m.style.display = 'none'; return; }
+      m.style.display = 'block';
+      m.style.left = tg.mark.l + 'px'; m.style.top = tg.mark.t + 'px'; m.style.width = tg.mark.w + 'px'; m.style.height = tg.mark.h + 'px';
+    }
+    function sinaShelfStartDrag() {
+      const d = __shd; if (!d || d.active) return;
+      clearTimeout(d.timer);
+      d.active = true; window.__shelfDragActive = true;
+      const r = d.el.getBoundingClientRect();
+      const g = d.el.cloneNode(true);
+      g.classList.add('shelf-ghost'); g.removeAttribute('data-id'); g.removeAttribute('title');
+      g.style.cssText += ';position:fixed;width:' + r.width + 'px;height:' + r.height + 'px;left:' + r.left + 'px;top:' + r.top + 'px;transform:none;margin:0;';
+      document.body.appendChild(g); d.ghost = g;
+      const m = document.createElement('div'); m.className = 'shelf-drop-mark'; document.body.appendChild(m); d.mark = m;
+      const tip = document.createElement('div'); tip.className = 'shelf-tip'; tip.style.display = 'none'; document.body.appendChild(tip); d.tip = tip;
+      d.el.classList.add('shelf-dragging');
+      document.body.classList.add('shelf-drag-on');
+      try { window.getSelection().removeAllRanges(); } catch (e) { /* ignore */ }
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* ignore */ }
+      sinaShelfUpdate(d.lx, d.ly);
+    }
+    function sinaShelfUpdate(x, y) {
+      const d = __shd; if (!d || !d.active) return;
+      d.lx = x; d.ly = y;
+      d.ghost.style.translate = (x - d.x0) + 'px ' + (y - d.y0) + 'px';
+      const tg = sinaShelfTarget(x, y, d.id); d.tg = tg; sinaShelfShowMark(tg);
+      const wantFlat = !!tg && (tg.kind === 'pile' || tg.kind === 'floor');
+      const srcFlat = d.el.classList.contains('shelf-flat');
+      if (d.tip) {
+        const msg = !tg || tg.kind === 'self' ? '' : (tg.kind === 'pile' ? 'Poser sur la pile' : (tg.kind === 'stand' ? (srcFlat ? 'Remettre debout' : 'Ranger ici') : (srcFlat ? 'Poser à plat ici' : 'Coucher ici')));
+        d.tip.style.display = msg ? 'block' : 'none'; d.tip.textContent = msg;
+        d.tip.style.left = Math.min(x + 16, window.innerWidth - 150) + 'px'; d.tip.style.top = Math.max(8, y - 44) + 'px';
+      }
+      d.ghost.style.rotate = (wantFlat && !srcFlat) ? '-90deg' : ((!wantFlat && tg && tg.kind === 'stand' && srcFlat) ? '90deg' : '0deg');
+      // défilement automatique près des bords de l'écran
+      clearInterval(d.scroller);
+      const edge = 90, vh = window.innerHeight;
+      if (y < edge || y > vh - edge) {
+        const dir = y < edge ? -1 : 1;
+        d.scroller = setInterval(() => { window.scrollBy(0, dir * 14); const sc = document.scrollingElement; if (sc) sc.scrollTop += 0; sinaShelfUpdate(d.lx, d.ly); }, 30);
+      }
+    }
+    function sinaShelfEndDrag(cancel) {
+      const d = __shd; __shd = null;
+      if (!d) return;
+      clearTimeout(d.timer); clearInterval(d.scroller);
+      if (!d.active) return;
+      window.__shelfJustDragged = true; setTimeout(() => { window.__shelfJustDragged = false; }, 350);
+      if (d.ghost) d.ghost.remove();
+      if (d.mark) d.mark.remove();
+      if (d.tip) d.tip.remove();
+      d.el.classList.remove('shelf-dragging');
+      document.body.classList.remove('shelf-drag-on');
+      window.__shelfDragActive = false;
+      if (!cancel && d.tg && d.tg.kind !== 'self') sinaShelfMove(d.id, d.tg);
+    }
+    function sinaShelfBindDrag(grid) {
+      grid.addEventListener('pointerdown', ev => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        const el = ev.target.closest('.shelf-book, .shelf-flat');
+        if (!el || !grid.contains(el)) return;
+        const touch = ev.pointerType !== 'mouse';
+        __shd = { el: el, id: el.getAttribute('data-id'), x0: ev.clientX, y0: ev.clientY, lx: ev.clientX, ly: ev.clientY, touch: touch, active: false, timer: null };
+        if (touch) __shd.timer = setTimeout(sinaShelfStartDrag, 300);       // doigt : appui long pour saisir (sinon on fait défiler la page)
+      });
+      grid.addEventListener('dragstart', ev => { if (ev.target.closest && ev.target.closest('.shelf-book, .shelf-flat')) ev.preventDefault(); });
+      grid.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('.shelf-book, .shelf-flat') && ev.pointerType !== 'mouse') ev.preventDefault(); });
+    }
+    if (!window.__shelfDocBound) {
+      window.__shelfDocBound = true;
+      document.addEventListener('pointermove', ev => {
+        const d = __shd; if (!d) return;
+        d.lx = ev.clientX; d.ly = ev.clientY;
+        if (!d.active) {
+          const dist = Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0);
+          if (d.touch) { if (dist > 10) { clearTimeout(d.timer); __shd = null; } }
+          else if (dist > 6) sinaShelfStartDrag();
+          return;
+        }
+        if (ev.cancelable) ev.preventDefault();
+        sinaShelfUpdate(ev.clientX, ev.clientY);
+      }, { passive: false });
+      document.addEventListener('pointerup', () => sinaShelfEndDrag(false));
+      document.addEventListener('pointercancel', () => sinaShelfEndDrag(true));
+      document.addEventListener('touchmove', ev => { if (__shd && __shd.active && ev.cancelable) ev.preventDefault(); }, { passive: false });
     }
 
     // ---- Étagères ----
@@ -20136,7 +20731,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       sinaApplyShelfColor();
       if (!grid.__shelfBound) {
         grid.__shelfBound = true;
+        sinaShelfBindDrag(grid);
         grid.addEventListener('click', ev => {
+          if (window.__shelfJustDragged) return;
           const el = ev.target.closest('[data-id]');
           if (el) openBook3D(el.getAttribute('data-id'));
         });
@@ -20162,6 +20759,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       __shelfTimer = setTimeout(libShelfLayout, 300);
     }
     function libShelfLayout() {
+      if (window.__shelfDragActive) { clearTimeout(__shelfTimer); __shelfTimer = setTimeout(libShelfLayout, 400); return; }
       const grid = document.getElementById('libraryGrid');
       if (!grid || !grid.classList.contains('lib-shelf')) return;
       const books = grid.__shelfBooks || [];
@@ -20169,16 +20767,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const S = W < 520 ? 8.2 : 10.4;
       const avail = W - 16 - 20 - 8;
       const items = [];
-      let pile = null;
-      books.forEach(b => {
-        const d = sinaGetDims(b);
-        if (sinaHash(b.id) % 7 === 0) {
-          if (!pile || pile.list.length >= 3) { pile = { type: 'pile', list: [], w: 0 }; items.push(pile); }
-          pile.list.push({ b: b, d: d });
-          pile.w = Math.max(pile.w, Math.round(d.h * S) + 14);
-        } else {
-          pile = null;
+      const byId = {}; books.forEach(b => { byId[b.id] = b; });
+      sinaShelfEntries(books).forEach(e => {
+        if (e.t === 's') {
+          const b = byId[e.id], d = sinaGetDims(b);
           items.push({ type: 'stand', b: b, d: d, w: Math.max(18, Math.round(d.t * S)) });
+        } else {
+          const list = e.ids.map(id => ({ b: byId[id], d: sinaGetDims(byId[id]) }));
+          let w = 0; list.forEach(x => { w = Math.max(w, Math.round(x.d.h * S) + 14); });
+          items.push({ type: 'pile', list: list, w: w });
         }
       });
       items.push({ type: 'add', w: 36 });
@@ -20189,7 +20786,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         cur.items.push(it); cur.w += w;
       });
       if (cur.items.length) rows.push(cur);
-      grid.innerHTML = '<div class="shelf-toolbar"><button type="button" onclick="openShelfStyleModal(event)"><i class="fa-solid fa-palette"></i> Couleurs</button></div>' + rows.map(row => {
+      grid.innerHTML = '<div class="shelf-toolbar"><span class="shelf-hint">Glisse un livre pour le déplacer : lâché dans le vide il se couche, entre deux livres debout il se redresse, sur une pile il s\'empile.</span>' + (sinaShelfSaved() ? '<button type="button" onclick="sinaShelfReset()" title="Remettre les livres dans l\'ordre du tri choisi"><i class="fa-solid fa-rotate"></i> Ranger automatiquement</button>' : '') + '<button type="button" onclick="openShelfStyleModal(event)"><i class="fa-solid fa-palette"></i> Couleurs</button></div>' + rows.map(row => {
         const inner = row.items.map(it => {
           if (it.type === 'add') return '<div class="shelf-add" onclick="openAddBookImportModal()" title="Ajouter un livre"><i class="fa-solid fa-plus"></i></div>';
           if (it.type === 'stand') {
@@ -20236,6 +20833,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             '<button type="button" onclick="bv3dView(0,180)">Dos</button>' +
             '<button type="button" onclick="bv3dView(0,-90)">Pages</button>' +
             '<button type="button" onclick="bv3dView(-90,0)">Dessus</button>' +
+            '<button type="button" onclick="closeBook3D(); sinaShelfToggleOrient(\'' + String(book.id).replace(/'/g, "\\'") + '\')">' + (sinaShelfIsFlat(book.id) ? 'Mettre debout' : 'Coucher') + '</button>' +
           '</div>' +
           '<div class="bv3d-color"><button type="button" onclick="bv3dRefreshInfo()"><i class="fa-solid fa-rotate"></i> Actualiser les infos du livre</button></div>' +
           '<div class="bv3d-meta" id="bv3dMeta"></div>' +
@@ -20269,7 +20867,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (aEl) aEl.textContent = off.authorFull || '';
       stage.style.height = Math.round(H + 70) + 'px';
       stage.innerHTML =
-        '<div class="bv3d-book" id="bv3dBook" style="width:' + Wd.toFixed(1) + 'px;height:' + H.toFixed(1) + 'px;--w:' + Wd.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--d:' + D.toFixed(1) + 'px;--sp-bg:' + c.bg + ';--sp-fg:' + c.fg + ';--rx:' + __bv3d.rx + 'deg;--ry:' + __bv3d.ry + 'deg">' +
+        '<div class="bv3d-book" id="bv3dBook" style="width:' + Wd.toFixed(1) + 'px;height:' + H.toFixed(1) + 'px;--w:' + Wd.toFixed(1) + 'px;--h:' + H.toFixed(1) + 'px;--d:' + D.toFixed(1) + 'px;--sp-bg:' + c.bg + ';--sp-top:' + (c.top || c.bg) + ';--sp-bot:' + (c.bot || c.bg) + ';--sp-fg:' + c.fg + ';--rx:' + __bv3d.rx + 'deg;--ry:' + __bv3d.ry + 'deg">' +
           '<div class="bv3d-face bv3d-front">' + cover + '</div>' +
           '<div class="bv3d-face bv3d-back"><b>' + sinaEsc(off.title) + '</b>' + syn + '</div>' +
           '<div class="bv3d-face bv3d-spine"><span class="bv3d-sp-t">' + sinaEsc(off.title) + '</span>' + (off.author ? '<span class="bv3d-sp-a">' + sinaEsc(off.author) + '</span>' : '') + '</div>' +
@@ -20373,6 +20971,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (e) e.stopPropagation();
       librarySortMode = mode;
       localStorage.setItem('sinaread_library_sort', mode);
+      sinaShelfClear();
       updateLibrarySortMenuActive();
       const pop = document.getElementById('libraryOptionsPopover');
       if (pop) pop.style.display = 'none';
