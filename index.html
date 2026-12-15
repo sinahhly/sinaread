@@ -4785,10 +4785,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       /* fond de l'étagère = couleur choisie assombrie + fibres du bois */
       background:
         repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 2px, rgba(0,0,0,.05) 2px 5px, rgba(255,255,255,.02) 5px 11px),
-        linear-gradient(180deg, color-mix(in srgb, var(--shelf) 38%, #000) 0%, color-mix(in srgb, var(--shelf) 62%, #000) 100%);
+        linear-gradient(180deg, color-mix(in srgb, var(--shelf) var(--sh-k1, 38%), #000) 0%, color-mix(in srgb, var(--shelf) var(--sh-k2, 62%), #000) 100%);
       border-left: 8px solid color-mix(in srgb, var(--shelf) 78%, #000); border-right: 8px solid color-mix(in srgb, var(--shelf) 78%, #000); border-top: 6px solid color-mix(in srgb, var(--shelf) 78%, #000);
       border-radius: 10px 10px 0 0;
-      box-shadow: inset 0 12px 18px rgba(0,0,0,.45), inset 10px 0 12px rgba(0,0,0,.25), inset -10px 0 12px rgba(0,0,0,.25);
+      box-shadow: inset 0 12px 18px rgba(0,0,0,var(--sh-a1,.45)), inset 10px 0 12px rgba(0,0,0,var(--sh-a2,.25)), inset -10px 0 12px rgba(0,0,0,var(--sh-a2,.25));
     }
     .shelf-items { display: flex; align-items: flex-end; gap: 2px; padding: 16px 10px 0; min-height: 70px; }
     .shelf-plank {
@@ -4897,16 +4897,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bko-overlay.open .bko-cover { transform: translateZ(var(--zc)) rotateY(-160deg); }
     .bko-front, .bko-inside { inset: 0; border-radius: 2px 3px 3px 2px; }
     /* Même rendu que « .book-card-3d .book-cover » (grille / carrousel) */
-    .bko-front { background: var(--sp-bg, #5a4a3a);
+    .bko-front { overflow: visible; background-color: var(--sp-bg, #5a4a3a);
+      --bko-lines: var(--cvr-lines-strong); --bko-relief: var(--cvr-relief);
+      background-image: var(--bko-lines), var(--bko-relief), var(--cvr-groove), var(--cvr-img, none);
+      background-size: cover; background-position: center; background-repeat: no-repeat;
       box-shadow: 0 14px 24px -8px rgba(0,0,0,0.34), 0 4px 10px -2px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.12); }
-    .bko-front img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .bko-front::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7.5%; min-width: 8px; z-index: 2; pointer-events: none;
-      background: linear-gradient(to right,
-        rgba(0,0,0,0.34) 0%, rgba(255,255,255,0.34) 7%, rgba(255,255,255,0.22) 25%, rgba(0,0,0,0.04) 36%,
-        rgba(0,0,0,0.20) 50%, rgba(255,255,255,0.20) 62%, rgba(255,255,255,0.06) 82%, rgba(255,255,255,0) 100%); }
-    .bko-front::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.10); }
-    .bko-fallback { display: flex; align-items: center; justify-content: center; height: 100%; padding: 16px; box-sizing: border-box;
+    .bko-front .bko-lit { border-radius: inherit; }
+    .bko-fallback { border-radius: inherit; display: flex; align-items: center; justify-content: center; height: 100%; padding: 16px; box-sizing: border-box;
       text-align: center; font-weight: 700; font-size: 1.05rem; color: var(--sp-fg, #fff); }
     /* lumière : la couverture s'assombrit en tournant, l'intérieur s'éclaire */
     .bko-lit { position: absolute; inset: 0; z-index: 4; pointer-events: none; transition: opacity .95s ease; }
@@ -4938,19 +4935,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bko-overlay.cm.cm3d:not(.open) .bko-book { transform: translateY(0) scale(1) rotateY(26deg) rotateX(-7deg); }
     /* Relief de la couverture (reliure, creux de charnière, volume) : calques visibles aussi sur les couvertures CLAIRES,
        où le voile noir/blanc de la grille s'annule presque. Rendu identique sur toutes les couleurs. */
-    .bko-front::after { background:
-        linear-gradient(to right, rgba(0,0,0,0) 6.5%, rgba(0,0,0,.30) 8.4%, rgba(0,0,0,.10) 10.5%, rgba(0,0,0,0) 14%),
-        linear-gradient(to right, rgba(0,0,0,.22) 0%, rgba(0,0,0,0) 2.4%),
-        linear-gradient(to left, rgba(0,0,0,.16) 0%, rgba(0,0,0,0) 4%),
-        linear-gradient(110deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,.12) 100%);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -1px 0 rgba(0,0,0,0.18), inset -1px 0 0 rgba(0,0,0,0.10); }
     .bko-overlay.cm .bko-front { box-shadow: 0 22px 30px -10px rgba(0,0,0,0.55), 0 6px 12px -2px rgba(0,0,0,0.25), 0 0 0 0.5px rgba(0,0,0,0.25); }
     /* Barre de chargement SEULE (animation du livre décochée) : uniquement la couverture de face, bien droite, avec exactement
        le rendu de la grille / du carrousel (reliure, ombre) — ni tranche, ni dos, ni épaisseur. */
     .bko-overlay.cm:not(.cm3d) .bko-back, .bko-overlay.cm:not(.cm3d) .bko-spine, .bko-overlay.cm:not(.cm3d) .bko-edge,
     .bko-overlay.cm:not(.cm3d) .bko-top, .bko-overlay.cm:not(.cm3d) .bko-bot, .bko-overlay.cm:not(.cm3d) .bko-pages { display: none; }
     .bko-overlay.cm:not(.cm3d) .bko-front { box-shadow: 0 14px 24px -8px rgba(0,0,0,0.34), 0 4px 10px -2px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.12); }
-    .bko-overlay.cm:not(.cm3d) .bko-front::after { background: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.10); }
+    .bko-overlay.cm:not(.cm3d) .bko-front { --bko-relief: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)); --bko-lines: var(--cvr-lines-soft); }
     .bko-overlay.cm:not(.cm3d) .bko-lit { display: none; }
     /* zoom final : la couverture grossit droit vers nous puis s'efface, le lecteur apparaît dessous */
     .bko-overlay.cm.cz { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .7s ease .1s, backdrop-filter .7s ease .1s, -webkit-backdrop-filter .7s ease .1s, opacity .4s ease; }
@@ -4995,6 +4986,108 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       flex: 0 0 auto; width: 36px; height: 76px; border: 2px dashed rgba(255,255,255,.4);
       color: rgba(255,255,255,.75); border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
+
+
+    /* ===== Reliure de couverture : UN SEUL calque peint =====
+       La couverture, la rainure de la reliure et les liserés de bord sont des fonds multiples du MÊME élément.
+       Il n'y a donc plus de pseudo-éléments séparés (::before / ::after) que le navigateur du téléphone pouvait
+       perdre en plein milieu d'une animation 3D : l'effet reste affiché jusqu'au bout. */
+    :root {
+      --cvr-groove: linear-gradient(to right,
+        rgba(0,0,0,0.34) 0%, rgba(255,255,255,0.34) 0.525%, rgba(255,255,255,0.22) 1.875%, rgba(0,0,0,0.04) 2.7%,
+        rgba(0,0,0,0.20) 3.75%, rgba(255,255,255,0.20) 4.65%, rgba(255,255,255,0.06) 6.15%, rgba(255,255,255,0) 7.5%, rgba(255,255,255,0) 100%);
+      --cvr-lines-soft: linear-gradient(to bottom, rgba(255,255,255,0.22) 0, rgba(255,255,255,0.22) 1px, rgba(255,255,255,0) 1px),
+        linear-gradient(to top, rgba(0,0,0,0.10) 0, rgba(0,0,0,0.10) 1px, rgba(0,0,0,0) 1px);
+      --cvr-lines-strong: linear-gradient(to bottom, rgba(255,255,255,0.30) 0, rgba(255,255,255,0.30) 1px, rgba(255,255,255,0) 1px),
+        linear-gradient(to top, rgba(0,0,0,0.18) 0, rgba(0,0,0,0.18) 1px, rgba(0,0,0,0) 1px),
+        linear-gradient(to left, rgba(0,0,0,0.10) 0, rgba(0,0,0,0.10) 1px, rgba(0,0,0,0) 1px);
+      --cvr-relief: linear-gradient(to right, rgba(0,0,0,0) 6.5%, rgba(0,0,0,.30) 8.4%, rgba(0,0,0,.10) 10.5%, rgba(0,0,0,0) 14%),
+        linear-gradient(to right, rgba(0,0,0,.22) 0%, rgba(0,0,0,0) 2.4%),
+        linear-gradient(to left, rgba(0,0,0,.16) 0%, rgba(0,0,0,0) 4%),
+        linear-gradient(110deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,.12) 100%);
+    }
+
+    /* ===== Étagères « de face » : les couvertures sont posées face à nous, avec le rendu 3D de la grille.
+       Option « Épaisseur et tranche » : le livre est légèrement tourné et laisse voir son dos / son épaisseur. ===== */
+    .lib-shelf-face .shelf-items { gap: 14px; padding: 18px 14px 0; min-height: 150px; align-items: flex-end; }
+    .sf-book { position: relative; flex: 0 0 auto; cursor: pointer; perspective: 900px;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .18s ease; }
+    .sf-book:hover, .sf-book:active { transform: translateY(-6px); }
+    .sf-wrap { position: absolute; top: 0; height: 100%; left: var(--sf-l, 0px); width: var(--sf-w, 100%);
+      transform-origin: left center; transform-style: preserve-3d; }
+    .sf-book.thick .sf-wrap { transform: rotateY(var(--sf-yaw, 28deg)); }
+    .sf-cover { position: absolute; inset: 0; transform-style: preserve-3d; border-radius: 2px 3px 3px 2px;
+      background-color: var(--sp-bg, #5a4a3a);
+      background-image: var(--cvr-lines-soft), var(--cvr-groove), var(--cvr-img, none);
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+      box-shadow: 0 4px 7px -2px rgba(0,0,0,0.55), 0 0 0 0.5px rgba(0,0,0,0.20); }
+    .sf-fb { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 12px 10px 12px 14px; box-sizing: border-box; font-weight: 700; font-size: .8rem; line-height: 1.2;
+      color: var(--sp-fg, #fff); overflow: hidden; }
+    .sf-book .car-spine { --car-o: 1; }
+    .shelf-toolbar .sf-thick-btn.on i { color: var(--primary-color, #4a90e2); }
+
+
+    /* ===== Matières d'étagère (choisies dans « Couleurs des étagères ») : toutes suivent la couleur choisie ===== */
+    [data-mat="smooth"] .shelf-row {
+      background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,0) 35%, rgba(0,0,0,.06)),
+                  linear-gradient(180deg, color-mix(in srgb, var(--shelf) var(--sh-k1, 40%), #000) 0%, color-mix(in srgb, var(--shelf) var(--sh-k2, 66%), #000) 100%);
+      border-color: color-mix(in srgb, var(--shelf) 80%, #000);
+    }
+    [data-mat="smooth"] .shelf-plank {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--shelf) 82%, #fff) 0%, var(--shelf) 45%, color-mix(in srgb, var(--shelf) 76%, #000) 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 5px 10px rgba(0,0,0,.32);
+    }
+    [data-mat="varnish"] .shelf-row {
+      background:
+        linear-gradient(112deg, rgba(255,255,255,0) 0 34%, rgba(255,255,255,.11) 40%, rgba(255,255,255,0) 47% 66%, rgba(255,255,255,.07) 72%, rgba(255,255,255,0) 78%),
+        repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 2px, rgba(0,0,0,.05) 2px 5px, rgba(255,255,255,.02) 5px 11px),
+        linear-gradient(180deg, color-mix(in srgb, var(--shelf) var(--sh-k1, 36%), #000) 0%, color-mix(in srgb, var(--shelf) var(--sh-k2, 64%), #000) 100%);
+      border-color: color-mix(in srgb, var(--shelf) 76%, #000);
+      box-shadow: inset 0 12px 18px rgba(0,0,0,var(--sh-a1,.45)), inset 10px 0 12px rgba(0,0,0,var(--sh-a2,.25)), inset -10px 0 12px rgba(0,0,0,var(--sh-a2,.25)), inset 2px 0 0 rgba(255,255,255,.12);
+    }
+    [data-mat="varnish"] .shelf-plank {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.60) 0, rgba(255,255,255,.18) 24%, rgba(255,255,255,0) 48%),
+        linear-gradient(90deg, rgba(255,255,255,0) 0 14%, rgba(255,255,255,.28) 24%, rgba(255,255,255,0) 36% 66%, rgba(255,255,255,.20) 76%, rgba(255,255,255,0) 88%),
+        repeating-linear-gradient(180deg, rgba(0,0,0,.05) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, color-mix(in srgb, var(--shelf) 70%, #fff) 0%, var(--shelf) 55%, color-mix(in srgb, var(--shelf) 68%, #000) 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 5px 10px rgba(0,0,0,.4);
+    }
+    [data-mat="lacquer"] .shelf-row {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--shelf) 74%, #000) 0%, color-mix(in srgb, var(--shelf) 90%, #000) 100%);
+      border-color: color-mix(in srgb, var(--shelf) 94%, #000);
+      box-shadow: inset 0 12px 16px rgba(0,0,0,.30), inset 10px 0 12px rgba(0,0,0,.16), inset -10px 0 12px rgba(0,0,0,.16);
+    }
+    [data-mat="lacquer"] .shelf-plank {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--shelf) 92%, #fff) 0 18%, var(--shelf) 18% 100%);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 -3px 5px rgba(0,0,0,.12), 0 5px 10px rgba(0,0,0,.28);
+    }
+    [data-mat="rustic"] .shelf-row {
+      background:
+        radial-gradient(ellipse 7px 12px at 18% 34%, rgba(0,0,0,.38) 0 40%, rgba(0,0,0,0) 72%),
+        radial-gradient(ellipse 8px 13px at 63% 62%, rgba(0,0,0,.34) 0 40%, rgba(0,0,0,0) 72%),
+        radial-gradient(ellipse 6px 10px at 86% 24%, rgba(0,0,0,.32) 0 40%, rgba(0,0,0,0) 72%),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.34) 0 1px, rgba(255,255,255,.05) 1px 2px, rgba(0,0,0,0) 2px 58px),
+        repeating-linear-gradient(89deg, rgba(0,0,0,.10) 0 2px, rgba(0,0,0,0) 2px 7px, rgba(255,255,255,.05) 7px 10px, rgba(0,0,0,0) 10px 19px),
+        linear-gradient(180deg, color-mix(in srgb, var(--shelf) var(--sh-k1, 40%), #000) 0%, color-mix(in srgb, var(--shelf) var(--sh-k2, 64%), #000) 100%);
+    }
+    [data-mat="rustic"] .shelf-plank {
+      background:
+        radial-gradient(ellipse 18px 5px at 22% 50%, rgba(0,0,0,.35) 0 38%, rgba(0,0,0,0) 75%),
+        radial-gradient(ellipse 14px 4px at 71% 45%, rgba(0,0,0,.30) 0 38%, rgba(0,0,0,0) 75%),
+        repeating-linear-gradient(180deg, rgba(0,0,0,.12) 0 1px, rgba(0,0,0,0) 1px 3px, rgba(255,255,255,.07) 3px 4px, rgba(0,0,0,0) 4px 7px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 63px, rgba(0,0,0,.22) 63px 64px),
+        linear-gradient(180deg, color-mix(in srgb, var(--shelf) 78%, #fff) 0%, var(--shelf) 55%, color-mix(in srgb, var(--shelf) 72%, #000) 100%);
+    }
+    .ssm-mats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+    .ssm-mat { border: 2px solid transparent; cursor: pointer; padding: 6px; border-radius: 14px; color: var(--text-color); font-size: .78rem; line-height: 1.2;
+      background: color-mix(in srgb, var(--text-color) 7%, transparent); display: flex; flex-direction: column; gap: 6px; align-items: stretch; text-align: center; }
+    .ssm-mat.on { border-color: var(--primary-color); font-weight: 600; }
+    .ssm-mat-prev, .ssm-mat-prev .shelf-row, .ssm-mat-prev .shelf-plank { display: block; }
+    .ssm-mat-prev { padding: 0 8px; overflow: hidden; border-radius: 6px; }
+    .ssm-mat-prev .shelf-row { height: 30px; margin: 0; border-radius: 6px 6px 0 0; border-width: 4px 4px 0 4px; }
+    .ssm-mat-prev .shelf-plank { margin: 0 -4px; height: 12px; }
 
     /* ===== Visionneuse 3D d'un livre ===== */
     .bv3d-overlay {
@@ -5163,6 +5256,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             <span class="lib-opt-label"><i class="fa-solid fa-hand"></i> Manuellement</span>
             <i class="fa-solid fa-check lib-opt-check"></i>
           </button>
+          <button onclick="setLibrarySort('size', event)" id="libSort_size" title="Regroupe les livres de même taille">
+            <span class="lib-opt-label"><i class="fa-solid fa-ruler-vertical"></i> Par taille</span>
+            <i class="fa-solid fa-check lib-opt-check"></i>
+          </button>
           <hr>
           <div class="lib-opt-section-title">Affichage</div>
           <button onclick="setLibraryView('grid', event)" id="libView_grid">
@@ -5173,21 +5270,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             <span class="lib-opt-label"><i class="fa-solid fa-images"></i> Carrousel</span>
             <i class="fa-solid fa-check lib-opt-check"></i>
           </button>
-          <button onclick="setLibraryView('shelf', event)" id="libView_shelf">
-            <span class="lib-opt-label"><i class="fa-solid fa-book"></i> Étagères</span>
+          <button onclick="openShelfStyleModal(event)" id="libView_shelf" title="Type d'étagère, épaisseur, matière et couleur">
+            <span class="lib-opt-label"><i class="fa-solid fa-book"></i> Étagères…</span>
             <i class="fa-solid fa-check lib-opt-check"></i>
-          </button>
-          <button onclick="openShelfStyleModal(event)" id="libShelfStyleBtn">
-            <span class="lib-opt-label"><i class="fa-solid fa-palette"></i> Couleurs des étagères</span>
           </button>
           <hr>
-          <button onclick="toggleBookAnimation(event)" id="libAnim_toggle" class="active" title="Animation du livre qui s'ouvre et se referme">
-            <span class="lib-opt-label"><i class="fa-solid fa-book-open"></i> Animation d'ouverture du livre</span>
-            <i class="fa-solid fa-check lib-opt-check"></i>
-          </button>
-          <button onclick="toggleBookAnimStyle(event)" id="libAnimStyle_toggle" title="La couverture reste fermée avec une barre de chargement, puis zoome sur le livre quand il est prêt">
-            <span class="lib-opt-label"><i class="fa-solid fa-hourglass-half"></i> Ouverture avec barre de chargement</span>
-            <i class="fa-solid fa-check lib-opt-check"></i>
+          <button onclick="openAnimSheet(event)" id="libAnimBtn" title="Animation du livre qui s'ouvre et se referme">
+            <span class="lib-opt-label"><i class="fa-solid fa-book-open"></i> Animation d'ouverture…</span>
           </button>
         </div>
       </div>
@@ -5709,6 +5798,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         <h3>Ajouter des livres</h3>
         <button onclick="closeModal('addBooksToCollectionModal')" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <button type="button" id="addBooksSelAllBtn" onclick="addBooksSelectAllToggle()" style="margin-top:10px; padding:8px 12px; border:none; border-radius:8px; cursor:pointer; font-size:.85rem; color:var(--text-color); background:color-mix(in srgb, var(--text-color) 10%, transparent);">Tout sélectionner</button>
       <div id="addBooksToCollectionList" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap:12px; margin-top:10px; max-height: 360px; overflow-y:auto;"></div>
       <button onclick="confirmAddBooksToCollection()" style="width:100%; margin-top:12px; padding: 10px; background: var(--primary-color); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;"><i class="fa-solid fa-plus"></i> Ajouter à la collection</button>
     </div>
@@ -6115,6 +6205,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         <div class="selection-toolbar" id="bhSelectionBar">
           <span id="bhSelectionCount">0 sélectionné(s)</span>
           <div style="display:flex; gap:8px;">
+            <button type="button" class="bh-selall-btn" onclick="bhSelectAllToggle()">Tout sélectionner</button>
             <button type="button" onclick="exitSelectionMode()">Annuler</button>
             <button type="button" class="danger" onclick="deleteSelectedItems()">Supprimer</button>
           </div>
@@ -6217,6 +6308,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         <div class="selection-toolbar" id="notesSelectionBar">
           <span id="notesSelectionCount">0 sélectionné(s)</span>
           <div style="display:flex; gap:8px;">
+            <button type="button" class="bh-selall-btn" onclick="bhSelectAllToggle()">Tout sélectionner</button>
             <button type="button" onclick="exitSelectionMode()">Annuler</button>
             <button type="button" class="danger" onclick="deleteSelectedItems()">Supprimer</button>
           </div>
@@ -12537,12 +12629,14 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           '<div class="bko-face bko-edge"></div><div class="bko-face bko-top"></div><div class="bko-face bko-bot"></div>' +
           '<div class="bko-face bko-pages"><div class="bko-txt bko-txt-r"></div><div class="bko-bk bko-bk-r"></div></div>' +
           '<div class="bko-cover">' +
-            '<div class="bko-face bko-front">' + (coverSrc ? '<img src="' + sinaEsc(coverSrc) + '" alt="" draggable="false">' : '<div class="bko-fallback">' + sinaEsc(o.title) + '</div>') + '<i class="bko-lit"></i></div>' +
+            '<div class="bko-face bko-front">' + (coverSrc ? '' : '<div class="bko-fallback">' + sinaEsc(o.title) + '</div>') + '<i class="bko-lit"></i></div>' +
             '<div class="bko-face bko-inside"><i class="bko-lit"></i></div>' +
             '<div class="bko-face bko-lpg"><div class="bko-txt bko-txt-l"></div><div class="bko-bk bko-bk-l"></div><i class="bko-lit"></i></div>' +
             '<div class="bko-face bko-ltop"></div><div class="bko-face bko-lbot"></div><div class="bko-face bko-ledge"></div>' +
           '</div>' +
         '</div></div>';
+      // La couverture est le FOND de la face (avec la reliure) : un seul calque, donc la reliure ne disparaît plus en plein vol
+      try { if (coverSrc) { const fr = ov.querySelector('.bko-front'); if (fr) fr.style.setProperty('--cvr-img', sinaCssUrl(coverSrc)); } } catch (e) { /* ignore */ }
       // La tranche / le dos prennent la couleur réelle de la couverture (calculée si elle ne l'était pas encore)
       try {
         sinaComputeSpineColor(book).then(cc => {
@@ -12676,6 +12770,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const list = [
         ['shelf', '.shelf-book[data-id="' + e + '"]'],
         ['flat', '.shelf-flat[data-id="' + e + '"]'],
+        ['card', '.sf-book[data-bid="' + e + '"] .sf-cover'],
         ['card', '.book-card-3d[data-book-id="' + e + '"] .book-cover'],
         ['card', '#ccard_' + e + ' .continue-card-cover'],
         ['card', '#pcard_' + e + ' .prev-card-cover']
@@ -12692,6 +12787,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return null;
     }
     function sinaBkoRevealTarget(t) {
+      try { if (t.el.classList && t.el.classList.contains('sf-cover')) sinaFaceLoadCover(t.el); } catch (e) { /* ignore */ }
       try {
         const r = t.el.getBoundingClientRect();
         if (r.top < 0 || r.bottom > window.innerHeight || r.left < 0 || r.right > window.innerWidth) {
@@ -12714,9 +12810,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       else if (t.kind === 'flat') { sx = sy = r.width / B.H; rz = -90; ry = 90; zf = B.W / 2 * sy; }
       else {
         sx = r.width / B.W; sy = r.height / B.H;
+        const sfk = t.el.closest && t.el.closest('.sf-book.thick');   // étagère de face avec épaisseur : livre légèrement tourné
         const car = t.el.closest && t.el.closest('.lib-carousel > .book-card-3d');   // carrousel : la carte est inclinée selon sa place
         const m = car && /rotateY\((-?[\d.]+)deg\)/.exec(car.style.transform || '');
         if (m) { ry = parseFloat(m[1]); sx = sy = r.height / B.H; }
+        if (sfk) { ry = 28; sx = sy = r.height / B.H; }
         zf = B.D / 2 * sy;
       }
       const k = P / (P - zf);                                   // la perspective grossit un peu ce qui est en avant : on compense
@@ -20630,6 +20728,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         <div class="library-selection-bar" id="librarySelectionBar" style="display:none;">
           <button onclick="cancelLibrarySelectMode()"><i class="fa-solid fa-xmark"></i> Annuler</button>
           <span id="librarySelectionCount" style="font-weight:bold; opacity:0.8;">0 sélectionné(s)</span>
+          <button id="libSelectAllBtn" onclick="librarySelectAllToggle()"><i class="fa-solid fa-list-check"></i> <span>Tout sélectionner</span></button>
           <div style="margin-left:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px;">
             <button onclick="openPickCollectionModal()"><i class="fa-solid fa-layer-group"></i> Collection</button>
             <button onclick="markSelectedBooksAsFavorite()"><i class="fa-solid fa-heart"></i> Favoris</button>
@@ -20714,6 +20813,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       openLibraryPage();
     }
 
+    function sinaCssUrl(u) { return 'url("' + String(u == null ? '' : u).replace(/["\\\r\n]/g, encodeURIComponent) + '")'; }
     function sinaEsc(s) {
       return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     }
@@ -20792,7 +20892,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (!__sinaDims) { try { __sinaDims = JSON.parse(localStorage.getItem('sinaread_book_dims') || '{}') || {}; } catch (e) { __sinaDims = {}; } }
       return __sinaDims;
     }
-    function sinaSaveDims() { try { localStorage.setItem('sinaread_book_dims', JSON.stringify(sinaDimsStore())); } catch (e) { /* ignore */ } }
+    // Écriture groupée : avec des centaines de livres, réécrire tout le fichier de dimensions à CHAQUE livre figeait l'appli
+    let __dimsSaveT = 0;
+    function sinaSaveDimsNow() { clearTimeout(__dimsSaveT); __dimsSaveT = 0; try { localStorage.setItem('sinaread_book_dims', JSON.stringify(sinaDimsStore())); } catch (e) { /* ignore */ } }
+    function sinaSaveDims() { if (__dimsSaveT) return; __dimsSaveT = setTimeout(sinaSaveDimsNow, 2000); }
+    window.addEventListener('pagehide', () => { if (__dimsSaveT) sinaSaveDimsNow(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && __dimsSaveT) sinaSaveDimsNow(); });
     function sinaEstimateDims(book) {
       const h = sinaHash((book.id || '') + (book.title || ''));
       const pages = 180 + (h % 320);
@@ -20813,9 +20918,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       ['Blanc', '#ece6d9'], ['Gris', '#7c8083'], ['Noir', '#1c1c1e'], ['Rouge', '#b3261e'],
       ['Orange', '#d9772b'], ['Jaune', '#d9a82b'], ['Vert sapin', '#3f7d4e'], ['Menthe', '#5fb39a'],
       ['Turquoise', '#2a8f9c'], ['Bleu', '#2f6fb3'], ['Marine', '#1f3558'], ['Violet', '#6c4aa8'],
-      ['Rose', '#d9709b'], ['Lavande', '#9d8ed1']
+      ['Rose', '#d9709b'], ['Lavande', '#9d8ed1'],
+      ['Rose poudré', '#e8b4c0'], ['Crème', '#f3ead7'], ['Sauge', '#9db39a'], ['Bleu gris', '#8fa3b5']
     ];
-    const SINA_SHELF_DEFAULT = { shelf: '#7a5230' };
+    const SINA_SHELF_MATS = [
+      ['grain', 'Bois veiné'], ['smooth', 'Bois lisse'], ['varnish', 'Vernis brillant'], ['lacquer', 'Laqué mat'], ['rustic', 'Rustique']
+    ];
+    const SINA_SHELF_DEFAULT = { shelf: '#7a5230', mat: 'grain' };
     let __shelfStyle = null, __shelfSaveTimer = null;
     function sinaShelfStyle() {
       if (!__shelfStyle) {
@@ -20850,9 +20959,18 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const c = sinaHexToRgb(h);
       return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.55 ? '#222' : '#fff';
     }
+    // Adapte la profondeur du fond selon la clarté de la couleur : un blanc ou un rose reste clair et naturel, un bois foncé reste profond
+    function sinaShelfVarsCss(hex) {
+      const c = sinaHexToRgb(hex), lum = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+      const t = Math.max(0, Math.min(1, (lum - 0.3) / 0.7));
+      return '--shelf:' + hex + ';--sh-k1:' + Math.round(38 + 38 * t) + '%;--sh-k2:' + Math.round(62 + 30 * t) + '%;--sh-a1:' + (0.45 - 0.17 * t).toFixed(2) + ';--sh-a2:' + (0.25 - 0.10 * t).toFixed(2);
+    }
     function sinaApplyShelfColor() {
       const g = document.getElementById('libraryGrid');
-      if (g) g.style.setProperty('--shelf', sinaShelfStyle().shelf);
+      if (g) {
+        sinaShelfVarsCss(sinaShelfStyle().shelf).split(';').forEach(kv => { const i = kv.indexOf(':'); if (i > 0) g.style.setProperty(kv.slice(0, i), kv.slice(i + 1)); });
+        g.setAttribute('data-mat', sinaShelfStyle().mat || 'grain');
+      }
     }
     function sinaShelfRerender() {
       sinaApplyShelfColor();
@@ -20860,6 +20978,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
     function sinaSetShelfColor(hex) {
       sinaShelfStyle().shelf = hex; sinaPersistShelfPrefs(); sinaApplyShelfColor(); sinaShelfSheetRefresh();
+    }
+    function sinaSetShelfMat(m) {
+      sinaShelfStyle().mat = m; sinaPersistShelfPrefs(); sinaApplyShelfColor(); sinaShelfSheetRefresh();
     }
     function sinaResetShelfStyle() {
       __shelfStyle = Object.assign({}, SINA_SHELF_DEFAULT);
@@ -20870,7 +20991,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (e) e.stopPropagation();
       const pop = document.getElementById('libraryOptionsPopover');
       if (pop) pop.style.display = 'none';
-      if (libraryViewMode !== 'shelf') { libraryViewMode = 'shelf'; try { localStorage.setItem('sinaread_library_view', 'shelf'); } catch (err) { /* ignore */ } openLibraryPage(); }
+      if (libraryViewMode !== 'shelf' && libraryViewMode !== 'facing') { libraryViewMode = 'shelf'; try { localStorage.setItem('sinaread_library_view', 'shelf'); } catch (err) { /* ignore */ } openLibraryPage(); }
       closeShelfStyleModal();
       const ov = document.createElement('div');
       ov.id = 'shelfStyleSheet';
@@ -20893,12 +21014,14 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       card.innerHTML =
         '<div class="ssm-grab"></div>' +
         '<button type="button" class="ssm-close" onclick="closeShelfStyleModal()" title="Fermer"><i class="fa-solid fa-xmark"></i></button>' +
+        '<div class="ssm-h">Matière de l\'étagère</div>' +
+        '<div class="ssm-mats">' + SINA_SHELF_MATS.map(m => '<button type="button" class="ssm-mat' + ((st.mat || 'grain') === m[0] ? ' on' : '') + '" onclick="sinaSetShelfMat(\'' + m[0] + '\')"><span class="ssm-mat-prev" data-mat="' + m[0] + '" style="' + sinaShelfVarsCss(st.shelf) + '"><span class="shelf-row"><span class="shelf-plank" style="position:absolute;left:0;right:0;bottom:-12px"></span></span></span><span>' + m[1] + '</span></button>').join('') + '</div>' +
         '<div class="ssm-h">Couleur de l\'étagère</div>' +
         '<div class="ssm-sws">' + swatches('sinaSetShelfColor', st.shelf) +
           '<label class="ssm-sw ssm-custom" title="Autre couleur" style="background:conic-gradient(red,yellow,lime,aqua,blue,magenta,red)"><input type="color" value="' + st.shelf + '" oninput="sinaSetShelfColor(this.value)"></label>' +
         '</div>' +
-        '<div class="ssm-note">Le grain du bois est conservé, quelle que soit la couleur. Les livres gardent leur propre aspect.</div>' +
-        '<button type="button" class="ssm-reset" onclick="sinaResetShelfStyle()"><i class="fa-solid fa-rotate-left"></i> Remettre le bois d\'origine</button>';
+        '<div class="ssm-note">La couleur s\'adapte à la matière choisie (bois veiné, lisse, vernis, laqué…). Les livres gardent leur propre aspect.</div>' +
+        '<button type="button" class="ssm-reset" onclick="sinaResetShelfStyle()"><i class="fa-solid fa-rotate-left"></i> Remettre l\'étagère d\'origine</button>';
     }
 
     // ===== Infos officielles du livre (titre, auteur, synopsis) dans la langue du livre =====
@@ -21110,8 +21233,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             found = !!(officialTitle || h || pages || synopsis);
           }
         } catch (e) { /* hors-ligne : on garde l'estimation */ }
-        if (!(h >= 12 && h <= 36)) { h = est.h; w = 0; }
-        if (!(w >= 8 && w <= 28)) w = Math.round(h * 0.66 * 10) / 10;
+        if (!(h >= 12 && h <= 36)) { h = est.h; w = est.w; }
+        if (!(w >= 8 && w <= 28)) w = Math.round(h * (est.ratio || 0.66) * 10) / 10;
         if (!(t >= 0.5 && t <= 8)) t = pages ? Math.min(6, Math.round((pages * 0.0068 + 0.6) * 10) / 10) : est.t;
         const out = { v: SINA_DIMS_V, h: h, w: w, t: t, pages: pages || est.pages, synopsis: synopsis,
                       officialTitle: officialTitle, officialAuthor: officialAuthor, lang: lang, cover: cover,
@@ -21519,6 +21642,105 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     // ---- Étagères ----
     let __shelfToken = 0, __shelfTimer = null;
+
+    // ===== Étagères « de face » : couvertures face à nous (rendu 3D de la grille), avec ou sans épaisseur / tranche =====
+    const SINA_FACE_KEY = 'sinaread_shelf_face_thick';
+    function sinaFaceThick() { try { return localStorage.getItem(SINA_FACE_KEY) === '1'; } catch (e) { return false; } }
+    function sinaFaceUpdateMenu() {
+      const b = document.getElementById('libFaceThick_toggle');
+      if (b) b.classList.toggle('active', sinaFaceThick());
+      document.querySelectorAll('.sf-thick-btn').forEach(x => {
+        x.classList.toggle('on', sinaFaceThick());
+        const ic = x.querySelector('i'); if (ic) ic.className = sinaFaceThick() ? 'fa-solid fa-square-check' : 'fa-regular fa-square';
+      });
+    }
+    function toggleFaceThick(e) {
+      if (e) e.stopPropagation();
+      try { localStorage.setItem(SINA_FACE_KEY, sinaFaceThick() ? '0' : '1'); } catch (err) { /* ignore */ }
+      sinaFaceUpdateMenu();
+      if (libraryViewMode === 'facing' && typeof libShelfLayout === 'function') libShelfLayout();
+    }
+    document.addEventListener('DOMContentLoaded', sinaFaceUpdateMenu);
+
+    function renderLibraryFacing(grid, books) {
+      grid.className = 'lib-shelf lib-shelf-face';
+      grid.__shelfBooks = books;
+      sinaApplyShelfColor();
+      grid.addEventListener('click', ev => {
+        const el = ev.target.closest('.sf-book');
+        if (el) openBookById(el.getAttribute('data-bid'));
+      });
+      if (!window.__faceResizeBound) { window.__faceResizeBound = true; window.addEventListener('resize', libShelfResizeSoon); }
+      libShelfLayout();
+      const token = ++__shelfToken;
+      sinaWarmSpines(books, token);
+      (async () => {
+        for (const b of books) {
+          if (token !== __shelfToken || !document.getElementById('libraryGrid')) return;
+          const had = sinaDimsStore()[b.id];
+          if (sinaDimsFresh(had)) continue;
+          await sinaLookupBookDims(b);
+          if (!b.coverUrl) await sinaComputeSpineColor(b);
+          if (token === __shelfToken) libShelfRelayoutSoon(2500);
+          await new Promise(r => setTimeout(r, 250));
+        }
+      })();
+    }
+    function sinaFaceLoadCover(el) {
+      try {
+        const g = document.getElementById('libraryGrid'); if (!g || !g.__sfCovers || !el) return;
+        if (el.__sfDone) return;
+        const bk = el.closest('.sf-book'); const s = bk && g.__sfCovers[bk.getAttribute('data-bid')];
+        if (s) { el.style.setProperty('--cvr-img', sinaCssUrl(s)); el.__sfDone = true; }
+      } catch (e) { /* ignore */ }
+    }
+    function libFacingLayout(grid) {
+      const books = grid.__shelfBooks || [];
+      const W = grid.clientWidth || window.innerWidth;
+      const S = W < 520 ? 7.2 : 9.6;
+      const thick = sinaFaceThick();
+      const YAW = 28, cs = Math.cos(YAW * Math.PI / 180), sn = Math.sin(YAW * Math.PI / 180);
+      const GAP = 14, avail = W - 16 - 28 - 8;
+      const items = books.map(b => {
+        const d = sinaGetDims(b);
+        const w = Math.max(60, Math.round(d.w * S)), h = Math.max(90, Math.round(d.h * S));
+        const D = Math.max(10, Math.min(34, Math.round(d.t * S * 0.9)));
+        const sl = thick ? Math.round(D * sn) : 0;                              // place prise par le dos, à gauche
+        const bw = thick ? Math.round(w * cs + sl) + 2 : w;
+        return { b: b, d: d, w: w, h: h, D: D, sl: sl, bw: bw, src: b.coverUrl || d.cover || '', c: sinaSpineColorSync(b), o: sinaOfficial(b) };
+      });
+      // Rien n'a changé depuis le dernier dessin (tailles, couleurs, couvertures) : on ne reconstruit pas (évite les saccades)
+      const sig = W + '|' + thick + '|' + items.map(it => it.b.id + ':' + it.bw + 'x' + it.h + ':' + it.D + ':' + it.c.bg + ':' + it.src.length + ':' + it.o.title).join(',');
+      if (grid.__faceSig === sig && grid.querySelector('.sf-book')) return;
+      grid.__faceSig = sig;
+      // Les couvertures ne sont pas écrites dans le HTML : elles sont chargées seulement quand le livre approche de l'écran
+      grid.__sfCovers = {};
+      items.forEach(it => { if (it.src) grid.__sfCovers[it.b.id] = it.src; });
+      const rows = sinaPackRows(items.concat([{ add: true, bw: 36 }]), avail, GAP, it => it.bw);
+      const on = thick;
+      grid.innerHTML = sinaShelfToolbarHtml() +
+        rows.map(row => {
+          const inner = row.items.map(it => {
+            if (it.add) return '<div class="shelf-add" onclick="openAddBookImportModal()" title="Ajouter un livre"><i class="fa-solid fa-plus"></i></div>';
+            const o = it.o, c = it.c;
+            const spine = thick ? '<div class="car-face car-spine">' + (it.D >= 18 ? '<span>' + sinaEsc(o.title) + '</span>' : '') + '</div>' : '';
+            return '<div class="sf-book' + (thick ? ' thick' : '') + '" data-bid="' + sinaEsc(it.b.id) + '" title="' + sinaEsc(o.title + (o.author ? ' — ' + o.author : '')) + '"' +
+              ' style="width:' + it.bw + 'px;height:' + it.h + 'px;--sf-w:' + it.w + 'px;--sf-l:' + it.sl + 'px;--sf-yaw:' + YAW + 'deg;--cd:' + it.D + 'px' + sinaSpineVars(c) + '">' +
+              '<div class="sf-wrap"><div class="sf-cover">' +
+              (it.src ? '' : '<span class="sf-fb">' + sinaEsc(o.title) + '</span>') + spine + '</div></div></div>';
+          }).join('');
+          return '<div class="shelf-row"><div class="shelf-items">' + inner + '</div><div class="shelf-plank"></div></div>';
+        }).join('');
+      try { if (grid.__faceIO) grid.__faceIO.disconnect(); } catch (e) { /* ignore */ }
+      const els = grid.querySelectorAll('.sf-book');
+      if ('IntersectionObserver' in window) {
+        const io = grid.__faceIO = new IntersectionObserver(es => es.forEach(e => {
+          if (e.isIntersecting) { sinaFaceLoadCover(e.target.querySelector('.sf-cover')); io.unobserve(e.target); }
+        }), { rootMargin: '800px 0px' });
+        els.forEach(el => io.observe(el));
+      } else { els.forEach(el => sinaFaceLoadCover(el.querySelector('.sf-cover'))); }
+    }
+
     function renderLibraryShelf(grid, books) {
       grid.className = 'lib-shelf';
       grid.__shelfBooks = books;
@@ -21531,11 +21753,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           const el = ev.target.closest('[data-id]');
           if (el) openBook3D(el.getAttribute('data-id'));
         });
-        window.addEventListener('resize', libShelfRelayoutSoon);
+        window.addEventListener('resize', libShelfResizeSoon);
       }
       libShelfLayout();
       const token = ++__shelfToken;
-      books.forEach(b => { sinaComputeSpineColor(b).then(() => { if (token === __shelfToken) libShelfRelayoutSoon(); }); });
+      sinaWarmSpines(books, token);
       (async () => {
         for (const b of books) {
           if (token !== __shelfToken || !document.getElementById('libraryGrid')) return;
@@ -21543,18 +21765,37 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           if (sinaDimsFresh(had)) continue;
           await sinaLookupBookDims(b);
           if (!b.coverUrl) await sinaComputeSpineColor(b);
-          if (token === __shelfToken) libShelfRelayoutSoon();
+          if (token === __shelfToken) libShelfRelayoutSoon(2500);
           await new Promise(r => setTimeout(r, 250));
         }
       })();
     }
-    function libShelfRelayoutSoon() {
-      clearTimeout(__shelfTimer);
-      __shelfTimer = setTimeout(libShelfLayout, 300);
+    // Recalcul de l'étagère : un seul à la fois, jamais plus souvent que demandé (les calculs de fond n'en déclenchent plus des centaines)
+    let __shelfDue = 0, __shelfRszT = null;
+    function libShelfRelayoutSoon(ms) {
+      ms = (typeof ms === 'number') ? ms : 300;
+      const due = Date.now() + ms;
+      if (__shelfTimer && __shelfDue && __shelfDue <= due) return;
+      clearTimeout(__shelfTimer); __shelfDue = due;
+      __shelfTimer = setTimeout(() => { __shelfTimer = null; __shelfDue = 0; libShelfLayout(); }, ms);
+    }
+    function libShelfResizeSoon() { clearTimeout(__shelfRszT); __shelfRszT = setTimeout(libShelfLayout, 250); }
+    // Couleurs des tranches calculées UNE PAR UNE (et non les 400 d'un coup) en laissant respirer l'interface
+    async function sinaWarmSpines(books, token) {
+      let n = 0;
+      for (const b of books) {
+        if (token !== __shelfToken) return;
+        if (sinaSpineGet(b)) continue;
+        try { await sinaComputeSpineColor(b); } catch (e) { /* ignore */ }
+        if (++n % 15 === 0) libShelfRelayoutSoon(1800);
+        await new Promise(r => setTimeout(r, 25));
+      }
+      if (n) libShelfRelayoutSoon(400);
     }
     function libShelfLayout() {
       if (window.__shelfDragActive) { clearTimeout(__shelfTimer); __shelfTimer = setTimeout(libShelfLayout, 400); return; }
       const grid = document.getElementById('libraryGrid');
+      if (grid && grid.classList.contains('lib-shelf-face')) { libFacingLayout(grid); return; }
       if (!grid || !grid.classList.contains('lib-shelf')) return;
       const books = grid.__shelfBooks || [];
       const W = grid.clientWidth || window.innerWidth;
@@ -21573,14 +21814,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         }
       });
       items.push({ type: 'add', w: 36 });
-      const rows = []; let cur = { items: [], w: 0 };
-      items.forEach(it => {
-        const w = it.w + 2;
-        if (cur.items.length && cur.w + w > avail) { rows.push(cur); cur = { items: [], w: 0 }; }
-        cur.items.push(it); cur.w += w;
-      });
-      if (cur.items.length) rows.push(cur);
-      grid.innerHTML = '<div class="shelf-toolbar"><span class="shelf-hint">Glisse un livre pour le déplacer : lâché dans le vide il se couche, entre deux livres debout il se redresse, sur une pile il s\'empile.</span>' + (sinaShelfSaved() ? '<button type="button" onclick="sinaShelfReset()" title="Remettre les livres dans l\'ordre du tri choisi"><i class="fa-solid fa-rotate"></i> Ranger automatiquement</button>' : '') + '<button type="button" onclick="openShelfStyleModal(event)"><i class="fa-solid fa-palette"></i> Couleurs</button></div>' + rows.map(row => {
+      const rows = sinaPackRows(items, avail, 2, it => it.w);
+      grid.innerHTML = sinaShelfToolbarHtml() + rows.map(row => {
         const inner = row.items.map(it => {
           if (it.type === 'add') return '<div class="shelf-add" onclick="openAddBookImportModal()" title="Ajouter un livre"><i class="fa-solid fa-plus"></i></div>';
           if (it.type === 'stand') {
@@ -21724,6 +21959,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const books = getSortedLibraryBooks();
       if (libraryViewMode === 'carousel') { renderLibraryCarousel(grid, books); return; }
       if (libraryViewMode === 'shelf') { renderLibraryShelf(grid, books); return; }
+      if (libraryViewMode === 'facing') { renderLibraryFacing(grid, books); return; }
       books.forEach(book => {
         grid.insertAdjacentHTML('beforeend', createBookCardHtml(book, 'library'));
       });
@@ -21751,7 +21987,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     function updateLibrarySortMenuActive() {
       try { sinaBkoUpdateMenu(); } catch (e) { /* ignore */ }
-      ['grid', 'carousel', 'shelf'].forEach(m => {
+      try { sinaFaceUpdateMenu(); } catch (e) { /* ignore */ }
+      ['grid', 'carousel', 'shelf', 'facing'].forEach(m => {
         const vb = document.getElementById('libView_' + m);
         if (vb) vb.classList.toggle('active', m === libraryViewMode);
       });
@@ -21774,7 +22011,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     function toggleLibrarySelectMode(e) {
       if (e) e.stopPropagation();
-      if (!isLibrarySelectMode && libraryViewMode === 'shelf') setLibraryView('grid');
+      if (!isLibrarySelectMode && (libraryViewMode === 'shelf' || libraryViewMode === 'facing')) setLibraryView('grid');
       isLibrarySelectMode = !isLibrarySelectMode;
       selectedLibraryBookIds.clear();
       const label = document.getElementById('libSelectModeLabel');
@@ -22867,6 +23104,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         libraryHydrationPromise = hydrateLibraryBookFiles();
       }
       libraryBooks.forEach((b) => { if (b && !b.coverUrl && __coverMap[b.id]) b.coverUrl = __coverMap[b.id]; });
+      try { await sinaCoversRestoreEarly(); } catch (e) { console.warn(e); }
       // Première fois après la mise à jour : recopie l'état existant dans IndexedDB.
       window.__lastCleanBooks = libraryBooks.map((b) => { const c = Object.assign({}, b); delete c.base64Data; return c; });
       window.__lastSaveTs = localStorage.getItem('sinaread_local_timestamp') || null;
@@ -24965,6 +25203,592 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
 })(window);
 </script>
+<style id="sinaPatchCss">
+  .ssm-row { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 2px; padding: 11px 12px; border: none; cursor: pointer; text-align: left; border-radius: 14px; font-size: .86rem; color: var(--text-color); background: color-mix(in srgb, var(--text-color) 8%, transparent); }
+  .ssm-row i { color: var(--primary-color, #4a90e2); width: 18px; text-align: center; }
+  .ssm-seg button i { margin-right: 4px; }
+  .sf-orient-btn.on { background: var(--primary-color, #4a90e2) !important; color: #fff !important; }
+  .shelf-orient-on .shelf-book, .shelf-orient-on .shelf-flat { outline: 2px dashed #ffd24a; outline-offset: 1px; cursor: pointer; }
+  .anim-opt { display: flex; align-items: center; gap: 12px; width: 100%; margin: 6px 0; padding: 13px 14px; border: 2px solid transparent; cursor: pointer; text-align: left; border-radius: 14px; font-size: .88rem; color: var(--text-color); background: color-mix(in srgb, var(--text-color) 8%, transparent); }
+  .anim-opt.on { border-color: var(--primary-color, #4a90e2); font-weight: 600; }
+  .anim-opt small { display: block; font-weight: 400; opacity: .65; margin-top: 2px; line-height: 1.3; }
+</style>
+<script id="sinaPatchJs">
+/* ===== SinaRead — correctifs : couvertures permanentes, étagères, menus regroupés ===== */
+(function () {
+  'use strict';
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+
+  /* ---------------------------------------------------------------
+     0. « Étagères de face » : le navigateur refuse les variables CSS de plus de ~2 Mo,
+        donc les grosses couvertures (data:) n'apparaissaient pas dans ce mode seulement.
+        On les passe en adresse blob courte, et on réduit les couvertures trop lourdes.
+     --------------------------------------------------------------- */
+  var blobCache = {};
+  function lightUrl(s) {
+    if (typeof s !== 'string' || s.indexOf('data:') !== 0 || s.length < 150000) return s;
+    var k = s.length + ':' + s.slice(-48);
+    if (blobCache[k]) return blobCache[k];
+    try {
+      var i = s.indexOf(','), mime = s.slice(5, i).split(';')[0] || 'image/jpeg';
+      var bin = atob(s.slice(i + 1)), u8 = new Uint8Array(bin.length);
+      for (var n = 0; n < bin.length; n++) u8[n] = bin.charCodeAt(n);
+      return (blobCache[k] = URL.createObjectURL(new Blob([u8], { type: mime })));
+    } catch (e) { return s; }
+  }
+  var _cssUrl = window.sinaCssUrl;
+  window.sinaCssUrl = function (u) { return _cssUrl(lightUrl(u)); };
+  var _faceLayout = window.libFacingLayout;
+  window.libFacingLayout = function () {
+    var r = _faceLayout.apply(this, arguments);
+    setTimeout(function () {
+      try { document.querySelectorAll('#libraryGrid .sf-cover').forEach(function (c) { if (!c.__sfDone) sinaFaceLoadCover(c); }); } catch (e) { /* ignore */ }
+    }, 1200);
+    return r;
+  };
+
+  /* ---------------------------------------------------------------
+     1. COUVERTURES : chaque couverture trouvée est gardée à part
+        (IndexedDB) et n'est plus jamais recalculée. Un livre sans
+        couverture est réparé en arrière-plan : fichier du livre
+        -> internet -> couverture générée avec le titre.
+     --------------------------------------------------------------- */
+  var PFX = '__cover__::', IDX_KEY = 'sinaread_cover_idx', GEN_KEY = 'sinaread_cover_gen';
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+  var idx = lsGet(IDX_KEY), gen = lsGet(GEN_KEY), tried = {};
+  function isUrl(u) { return typeof u === 'string' && u.length > 30; }
+  async function cacheGet(id) { try { var v = await idbGetBookFile(PFX + id); return isUrl(v) ? v : null; } catch (e) { return null; } }
+  async function cachePut(id, url) {
+    try { await idbSetBookFile(PFX + id, url); idx[id] = url.length; lsSet(IDX_KEY, idx); return true; } catch (e) { return false; }
+  }
+
+  // Avant le premier affichage : remet les couvertures déjà connues
+  window.sinaCoversRestoreEarly = async function () {
+    for (var i = 0; i < libraryBooks.length; i++) {
+      var b = libraryBooks[i];
+      if (b && b.id && !b.coverUrl && idx[b.id]) { var c = await cacheGet(b.id); if (c) b.coverUrl = c; }
+    }
+  };
+
+  function persistCovers() {
+    try {
+      libraryBooks.forEach(function (b) {
+        if (b && b.id && isUrl(b.coverUrl) && b.coverUrl.indexOf('data:') === 0 && idx[b.id] !== b.coverUrl.length) cachePut(b.id, b.coverUrl);
+      });
+    } catch (e) { /* ignore */ }
+  }
+  var _save = window.saveAppData;
+  window.saveAppData = function () {
+    var r = _save.apply(this, arguments);
+    setTimeout(function () {
+      persistCovers();
+      try { if (libraryBooks.some(function (b) { return b && b.id && !b.coverUrl; })) setTimeout(repair, 1500); } catch (e) { /* ignore */ }
+    }, 0);
+    return r;
+  };
+  var _del = window.idbDeleteBookFile;
+  if (_del) window.idbDeleteBookFile = function (id) {
+    try { _del(PFX + id).catch(function () {}); delete idx[id]; delete gen[id]; lsSet(IDX_KEY, idx); lsSet(GEN_KEY, gen); } catch (e) { /* ignore */ }
+    return _del.apply(this, arguments);
+  };
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (res) { var r = new FileReader(); r.onloadend = function () { res(r.result); }; r.onerror = function () { res(null); }; r.readAsDataURL(blob); });
+  }
+  // Réduit les grosses images (et évite de remplir le stockage)
+  function shrink(dataUrl, maxW) {
+    return new Promise(function (res) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) { res(dataUrl); return; }
+          var k = Math.min(1, maxW / w);
+          if (k >= 1 && dataUrl.length < 400000) { res(dataUrl); return; }
+          var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+          res(c.toDataURL('image/jpeg', 0.85));
+        } catch (e) { res(dataUrl); }
+      };
+      img.onerror = function () { res(null); };
+      img.src = dataUrl;
+    });
+  }
+  function mimeOf(p) {
+    p = String(p).toLowerCase();
+    return /\.png$/.test(p) ? 'image/png' : /\.gif$/.test(p) ? 'image/gif' : /\.webp$/.test(p) ? 'image/webp' : /\.svg$/.test(p) ? 'image/svg+xml' : 'image/jpeg';
+  }
+  // Recherche « en profondeur » de la couverture d'un EPUB (quand epub.js n'en trouve pas)
+  async function epubDeepCover(buf) {
+    var zip = await JSZip.loadAsync(buf);
+    var cont = zip.file('META-INF/container.xml'); if (!cont) return null;
+    var m = /full-path="([^"]+)"/.exec(await cont.async('string')); if (!m) return null;
+    var opfPath = m[1], dir = opfPath.indexOf('/') >= 0 ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+    var opfF = zip.file(opfPath); if (!opfF) return null;
+    var opf = new DOMParser().parseFromString(await opfF.async('string'), 'application/xml');
+    var items = Array.prototype.slice.call(opf.getElementsByTagNameNS('*', 'item'));
+    var metas = Array.prototype.slice.call(opf.getElementsByTagNameNS('*', 'meta'));
+    var attr = function (n, a) { return n.getAttribute(a) || ''; };
+    var isImg = function (it) { return /^image\//.test(attr(it, 'media-type')); };
+    var resolve = function (base, rel) { try { return decodeURIComponent(new URL(rel, 'http://z/' + base).pathname.slice(1)); } catch (e) { return null; } };
+    var readImg = async function (path) {
+      if (!path) return null;
+      var f = zip.file(path); if (!f) return null;
+      var blob = await f.async('blob'); if (!blob || blob.size < 1500) return null;
+      return blobToDataUrl(new Blob([blob], { type: mimeOf(path) }));
+    };
+    var cand = [];
+    items.forEach(function (it) { if (/cover-image/.test(attr(it, 'properties')) && isImg(it)) cand.push(it); });
+    metas.forEach(function (mt) { if (attr(mt, 'name') === 'cover') items.forEach(function (it) { if (attr(it, 'id') === attr(mt, 'content') && isImg(it)) cand.push(it); }); });
+    items.forEach(function (it) { if (isImg(it) && /cover|couv/i.test(attr(it, 'id') + ' ' + attr(it, 'href'))) cand.push(it); });
+    for (var i = 0; i < cand.length; i++) { var u = await readImg(resolve(dir, attr(cand[i], 'href'))); if (u) return u; }
+    // page de couverture (xhtml) -> première image
+    var pages = items.filter(function (it) { return /html/.test(attr(it, 'media-type')) && /cover|couv/i.test(attr(it, 'id') + ' ' + attr(it, 'href')); });
+    for (var j = 0; j < pages.length; j++) {
+      var pp = resolve(dir, attr(pages[j], 'href')), pf = pp && zip.file(pp); if (!pf) continue;
+      var html = await pf.async('string');
+      var mm = /<img[^>]+src=["']([^"']+)["']/i.exec(html) || /<image[^>]+href=["']([^"']+)["']/i.exec(html);
+      if (mm) { var u2 = await readImg(resolve(pp.indexOf('/') >= 0 ? pp.slice(0, pp.lastIndexOf('/') + 1) : '', mm[1])); if (u2) return u2; }
+    }
+    // dernier recours : la première vraie image du livre
+    var imgs = items.filter(isImg);
+    for (var k = 0; k < imgs.length; k++) { var u3 = await readImg(resolve(dir, attr(imgs[k], 'href'))); if (u3) return u3; }
+    return null;
+  }
+  async function fromFile(b) {
+    try {
+      var b64 = b.base64Data || await idbGetBookFile(b.id), pdf = null;
+      if (b.hasPdf) { try { pdf = await idbGetBookFile(b.id + '::pdf'); } catch (e) { pdf = null; } }
+      var tries = [];
+      if (pdf) tries.push([pdf, 'x.pdf']);
+      if (b64) tries.push([b64, 'x.epub']);
+      for (var i = 0; i < tries.length; i++) {
+        var buf = null; try { buf = base64ToBuffer(tries[i][0]); } catch (e) { buf = null; }
+        if (!buf) continue;
+        var u = null;
+        try { u = await extractCoverBase64(buf, tries[i][1]); } catch (e) { u = null; }
+        if (!u && /epub$/.test(tries[i][1])) { try { u = await epubDeepCover(buf); } catch (e) { u = null; } }
+        if (u) return (await shrink(u, 420)) || u;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  async function onlineCover(b) {
+    if (!navigator.onLine || typeof sinaLookupBookDims !== 'function') return null;
+    var d = null; try { d = await sinaLookupBookDims(b); } catch (e) { return null; }
+    var u = d && d.cover; if (!u) return null;
+    try {
+      var r = await fetch(u, { mode: 'cors' });
+      if (r.ok) { var bl = await r.blob(); if (bl.size > 1500) { var du = await blobToDataUrl(bl); return (await shrink(du, 420)) || du; } }
+    } catch (e) { /* CORS refusé : on garde l'adresse en ligne */ }
+    return u;
+  }
+  // Couverture générée (titre + auteur sur un fond coloré) : aucun livre n'est jamais sans couverture
+  function genCover(b) {
+    var title = b.title || 'Livre', author = '';
+    try { var o = sinaOfficial(b); title = o.title || title; author = o.author || b.author || ''; } catch (e) { author = b.author || ''; }
+    var W = 400, H = 600, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), hue = sinaHash(title) % 360;
+    var g = x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, 'hsl(' + hue + ',45%,38%)'); g.addColorStop(1, 'hsl(' + ((hue + 40) % 360) + ',50%,22%)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 3; x.strokeRect(24, 24, W - 48, H - 48);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 38px Georgia, serif';
+    var words = String(title).split(/\s+/), lines = [], line = '';
+    words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (x.measureText(t).width > 320 && line) { lines.push(line); line = w; } else line = t; });
+    if (line) lines.push(line);
+    if (lines.length > 6) { lines = lines.slice(0, 6); lines[5] = lines[5].replace(/.{0,2}$/, '…'); }
+    var y = Math.max(120, H * 0.46 - lines.length * 24);
+    lines.forEach(function (l, i) { x.fillText(l, W / 2, y + i * 48); });
+    if (author) { x.font = '500 24px Georgia, serif'; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(String(author).slice(0, 32), W / 2, H - 62); }
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+  function refreshViews() {
+    try {
+      if (window.__shelfDragActive) return;
+      if (document.getElementById('libraryGrid')) renderLibraryGrid();
+      else if (currentNavView === 'home') renderDashboard();
+    } catch (e) { /* ignore */ }
+  }
+  var running = false;
+  async function repair() {
+    if (running) return; running = true;
+    try {
+      var changed = 0, list = libraryBooks.slice();
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i]; if (!b || !b.id) continue;
+        if (isUrl(b.coverUrl) && b.coverUrl.indexOf('data:') === 0 && b.coverUrl.length > 900000) {
+          var sm = await shrink(b.coverUrl, 420);
+          if (sm && sm.length < b.coverUrl.length) { b.coverUrl = sm; await cachePut(b.id, sm); changed++; }
+        }
+        var isGen = !!gen[b.id];
+        if (b.coverUrl && !isGen) continue;
+        if (isGen && (!navigator.onLine || tried[b.id])) continue;
+        tried[b.id] = 1;
+        var url = isGen ? null : await cacheGet(b.id);
+        if (!url) url = await fromFile(b);
+        if (!url) url = await onlineCover(b);
+        if (url) { b.coverUrl = url; delete gen[b.id]; await cachePut(b.id, url); changed++; }
+        else if (!b.coverUrl) { b.coverUrl = genCover(b); gen[b.id] = 1; await cachePut(b.id, b.coverUrl); changed++; }
+        await sleep(30);
+      }
+      lsSet(GEN_KEY, gen);
+      if (changed) { try { saveAppData(); } catch (e) { /* ignore */ } refreshViews(); }
+    } finally { running = false; }
+  }
+  window.sinaRepairCovers = repair;
+  (function waitReady(n) {
+    if (window.__lastCleanBooks && Array.isArray(libraryBooks)) { setTimeout(function () { repair().then(factsAll, factsAll); }, 1200); return; }
+    if (n < 60) setTimeout(function () { waitReady(n + 1); }, 500);
+  })(0);
+
+  /* ---------------------------------------------------------------
+     2. ÉTAGÈRES : remplissage des rangées, couché / debout
+     --------------------------------------------------------------- */
+  // Une rangée n'est quittée que lorsqu'elle est vraiment pleine : si le livre suivant ne rentre pas,
+  // on cherche un peu plus loin un livre plus étroit qui comble le vide.
+  window.sinaPackRows = function (items, avail, gap, getW) {
+    var rows = [], rest = items.slice();
+    var isAdd = function (it) { return it.add || it.type === 'add'; };
+    while (rest.length) {
+      var row = { items: [], w: 0 }, i = 0;
+      while (i < rest.length) {
+        var it = rest[i], w = getW(it) + gap;
+        if (!row.items.length || row.w + w <= avail) { row.items.push(it); row.w += w; rest.splice(i, 1); continue; }
+        var found = -1;
+        for (var j = i + 1; j < Math.min(rest.length, i + 13); j++) {
+          if (!isAdd(rest[j]) && row.w + getW(rest[j]) + gap <= avail) { found = j; break; }
+        }
+        if (found < 0) break;
+        var it2 = rest.splice(found, 1)[0]; row.items.push(it2); row.w += getW(it2) + gap;
+      }
+      rows.push(row);
+    }
+    return rows;
+  };
+  window.sinaShelfToolbarHtml = function () {
+    var face = libraryViewMode === 'facing';
+    var g = document.getElementById('libraryGrid');
+    if (g) g.classList.toggle('shelf-orient-on', !!window.__shelfOrient && !face);
+    var hint = face ? 'Touche un livre pour l\'ouvrir.'
+      : (window.__shelfOrient ? 'Touche un livre pour le coucher ou le redresser.' : 'Touche un livre pour l\'ouvrir, glisse-le pour le déplacer.');
+    var h = '<div class="shelf-toolbar"><span class="shelf-hint">' + hint + '</span>';
+    if (!face) h += '<button type="button" class="sf-orient-btn' + (window.__shelfOrient ? ' on' : '') + '" onclick="sinaShelfToggleOrientMode(event)" title="Touche un livre pour le coucher ou le redresser"><i class="fa-solid fa-arrows-rotate"></i> Couché / debout</button>';
+    return h + '<button type="button" onclick="openShelfStyleModal(event)"><i class="fa-solid fa-sliders"></i> Réglages</button></div>';
+  };
+  window.sinaShelfToggleOrientMode = function (e) {
+    if (e) e.stopPropagation();
+    window.__shelfOrient = !window.__shelfOrient;
+    libShelfLayout();
+    try { sinaShelfSheetRefresh(); } catch (err) { /* ignore */ }
+  };
+  // Coucher / redresser un livre. Couché, il se pose AU-DESSUS d'un livre déjà couché à côté de lui.
+  window.sinaShelfToggleOrient = function (id) {
+    var grid = document.getElementById('libraryGrid'); if (!grid) return;
+    var entries = sinaShelfEntries(grid.__shelfBooks || []);
+    var i = sinaShelfFind(entries, id); if (i < 0) return;
+    var e = entries[i];
+    if (e.t === 's') {
+      entries.splice(i, 1);
+      var prev = entries[i - 1], next = entries[i];
+      if (prev && prev.t === 'p' && prev.ids.length < SHELF_PILE_MAX) prev.ids.push(id);
+      else if (next && next.t === 'p' && next.ids.length < SHELF_PILE_MAX) next.ids.push(id);
+      else entries.splice(i, 0, { t: 'p', ids: [id] });
+    } else {
+      e.ids = e.ids.filter(function (x) { return x !== id; });
+      if (e.ids.length) entries.splice(i + 1, 0, { t: 's', id: id }); else entries.splice(i, 1, { t: 's', id: id });
+    }
+    sinaShelfSave(entries); libShelfLayout();
+    var el = grid.querySelector('[data-id="' + ((window.CSS && CSS.escape) ? CSS.escape(String(id)) : id) + '"]');
+    if (el) { el.classList.add('shelf-landed'); setTimeout(function () { el.classList.remove('shelf-landed'); }, 600); }
+  };
+  var _open3d = window.openBook3D;
+  window.openBook3D = function (id) {
+    if (window.__shelfOrient && libraryViewMode === 'shelf') { sinaShelfToggleOrient(id); return; }
+    return _open3d.apply(this, arguments);
+  };
+
+  /* ---------------------------------------------------------------
+     3. UN SEUL MENU « ÉTAGÈRES » (type, épaisseur, matière, couleur…)
+     --------------------------------------------------------------- */
+  window.openShelfStyleModal = function (e) {
+    if (e) e.stopPropagation();
+    var pop = document.getElementById('libraryOptionsPopover'); if (pop) pop.style.display = 'none';
+    if (libraryViewMode !== 'shelf' && libraryViewMode !== 'facing') {
+      libraryViewMode = 'shelf'; try { localStorage.setItem('sinaread_library_view', 'shelf'); } catch (err) { /* ignore */ }
+      openLibraryPage();
+    }
+    closeShelfStyleModal();
+    var ov = document.createElement('div');
+    ov.id = 'shelfStyleSheet'; ov.className = 'ssm-overlay';
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) closeShelfStyleModal(); });
+    ov.innerHTML = '<div class="ssm-card" id="shelfStyleCard"></div>';
+    document.body.appendChild(ov);
+    sinaShelfSheetRefresh();
+  };
+  window.sinaSetShelfType = function (mode) {
+    libraryViewMode = mode; try { localStorage.setItem('sinaread_library_view', mode); } catch (e) { /* ignore */ }
+    if (mode !== 'shelf') window.__shelfOrient = false;
+    openLibraryPage(); sinaShelfSheetRefresh();
+  };
+  window.sinaShelfSheetRefresh = function () {
+    var card = document.getElementById('shelfStyleCard'); if (!card) return;
+    var st = sinaShelfStyle(), face = libraryViewMode === 'facing', thick = sinaFaceThick();
+    var swatches = SINA_SHELF_PRESETS.map(function (p) {
+      return '<button type="button" class="ssm-sw' + (p[1].toLowerCase() === String(st.shelf || '').toLowerCase() ? ' on' : '') + '" title="' + sinaEsc(p[0]) + '" style="background:' + p[1] + '" onclick="sinaSetShelfColor(\'' + p[1] + '\')"></button>';
+    }).join('');
+    var mats = SINA_SHELF_MATS.map(function (m) {
+      return '<button type="button" class="ssm-mat' + ((st.mat || 'grain') === m[0] ? ' on' : '') + '" onclick="sinaSetShelfMat(\'' + m[0] + '\')"><span class="ssm-mat-prev" data-mat="' + m[0] + '" style="' + sinaShelfVarsCss(st.shelf) + '"><span class="shelf-row"><span class="shelf-plank" style="position:absolute;left:0;right:0;bottom:-12px"></span></span></span><span>' + m[1] + '</span></button>';
+    }).join('');
+    var rows = '';
+    if (face) rows += '<button type="button" class="ssm-row" onclick="toggleFaceThick(event); sinaShelfSheetRefresh()"><i class="' + (thick ? 'fa-solid fa-square-check' : 'fa-regular fa-square') + '"></i> Afficher l\'épaisseur et la tranche des livres</button>';
+    else {
+      rows += '<button type="button" class="ssm-row" onclick="sinaShelfToggleOrientMode(event)"><i class="' + (window.__shelfOrient ? 'fa-solid fa-square-check' : 'fa-regular fa-square') + '"></i> Toucher un livre le couche ou le redresse</button>';
+      if (sinaShelfSaved()) rows += '<button type="button" class="ssm-row" onclick="sinaShelfReset()"><i class="fa-solid fa-rotate"></i> Ranger automatiquement</button>';
+    }
+    card.innerHTML =
+      '<div class="ssm-grab"></div>' +
+      '<button type="button" class="ssm-close" onclick="closeShelfStyleModal()" title="Fermer"><i class="fa-solid fa-xmark"></i></button>' +
+      '<div class="ssm-h">Type d\'étagère</div>' +
+      '<div class="ssm-seg"><button type="button" class="' + (face ? '' : 'on') + '" onclick="sinaSetShelfType(\'shelf\')"><i class="fa-solid fa-grip-lines-vertical"></i> Tranche (dos)</button>' +
+      '<button type="button" class="' + (face ? 'on' : '') + '" onclick="sinaSetShelfType(\'facing\')"><i class="fa-solid fa-book"></i> De face</button></div>' +
+      rows +
+      '<div class="ssm-h">Matière de l\'étagère</div><div class="ssm-mats">' + mats + '</div>' +
+      '<div class="ssm-h">Couleur de l\'étagère</div>' +
+      '<div class="ssm-sws">' + swatches +
+        '<label class="ssm-sw ssm-custom" title="Autre couleur" style="background:conic-gradient(red,yellow,lime,aqua,blue,magenta,red)"><input type="color" value="' + st.shelf + '" oninput="sinaSetShelfColor(this.value)"></label></div>' +
+      '<div class="ssm-note">La couleur s\'adapte à la matière choisie. Les livres gardent leur propre aspect.</div>' +
+      '<button type="button" class="ssm-reset" onclick="sinaResetShelfStyle()"><i class="fa-solid fa-rotate-left"></i> Remettre l\'étagère d\'origine</button>';
+  };
+  var _upd = window.updateLibrarySortMenuActive;
+  window.updateLibrarySortMenuActive = function () {
+    var r = _upd.apply(this, arguments);
+    var b = document.getElementById('libView_shelf');
+    if (b) b.classList.toggle('active', libraryViewMode === 'shelf' || libraryViewMode === 'facing');
+    return r;
+  };
+
+  /* ---------------------------------------------------------------
+     4. UN SEUL MENU « ANIMATION D'OUVERTURE »
+     --------------------------------------------------------------- */
+  function animMode() {
+    if (sinaBkoStyle() === 'cover') return 'cover';
+    return sinaBkoUserOn() ? 'open' : 'off';
+  }
+  window.openAnimSheet = function (e) {
+    if (e) e.stopPropagation();
+    var pop = document.getElementById('libraryOptionsPopover'); if (pop) pop.style.display = 'none';
+    closeAnimSheet();
+    var ov = document.createElement('div');
+    ov.id = 'animSheet'; ov.className = 'ssm-overlay';
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) closeAnimSheet(); });
+    ov.innerHTML = '<div class="ssm-card" id="animSheetCard"></div>';
+    document.body.appendChild(ov);
+    animSheetRefresh();
+  };
+  window.closeAnimSheet = function () { var o = document.getElementById('animSheet'); if (o) o.remove(); };
+  function animSheetRefresh() {
+    var card = document.getElementById('animSheetCard'); if (!card) return;
+    var cur = animMode();
+    var opt = function (k, icon, t, d) {
+      return '<button type="button" class="anim-opt' + (cur === k ? ' on' : '') + '" onclick="sinaAnimSet(\'' + k + '\')"><i class="' + icon + '"></i><span>' + t + '<small>' + d + '</small></span></button>';
+    };
+    card.innerHTML = '<div class="ssm-grab"></div>' +
+      '<button type="button" class="ssm-close" onclick="closeAnimSheet()" title="Fermer"><i class="fa-solid fa-xmark"></i></button>' +
+      '<div class="ssm-h">Animation d\'ouverture du livre</div>' +
+      opt('off', 'fa-solid fa-ban', 'Aucune', 'Le livre s\'ouvre directement.') +
+      opt('open', 'fa-solid fa-book-open', 'Le livre s\'ouvre', 'Le livre s\'ouvre et se referme dès qu\'on le touche.') +
+      opt('cover', 'fa-solid fa-hourglass-half', 'Couverture avec barre de chargement', 'La couverture reste fermée avec une barre de chargement, puis zoome quand le livre est prêt.');
+  }
+  window.sinaAnimSet = function (k) {
+    try {
+      localStorage.setItem('sinaread_book_anim', k === 'off' ? '0' : '1');
+      localStorage.setItem('sinaread_book_anim_style', k === 'cover' ? 'cover' : 'classic');
+    } catch (e) { /* ignore */ }
+    try { sinaBkoUpdateMenu(); } catch (e) { /* ignore */ }
+    animSheetRefresh();
+  };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAnimSheet(); });
+
+  /* ---------------------------------------------------------------
+     7. TRI PAR TAILLE : les livres de même hauteur (puis de même largeur) sont regroupés
+     --------------------------------------------------------------- */
+  var _gsl = window.getSortedLibraryBooks;
+  window.getSortedLibraryBooks = function () {
+    var list = _gsl.apply(this, arguments);
+    if (librarySortMode !== 'size') return list;
+    var key = function (b) { var d = sinaGetDims(b); return [Math.round(d.h * 2) / 2, Math.round(d.w * 2) / 2]; };
+    return list.slice().sort(function (a, b) {
+      var ka = key(a), kb = key(b);
+      return (kb[0] - ka[0]) || (kb[1] - ka[1]) || String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+    });
+  };
+  var _ulsm = window.updateLibrarySortMenuActive;
+  window.updateLibrarySortMenuActive = function () {
+    var r = _ulsm.apply(this, arguments);
+    var b = document.getElementById('libSort_size'); if (b) b.classList.toggle('active', librarySortMode === 'size');
+    return r;
+  };
+
+  /* ---------------------------------------------------------------
+     6. DIMENSIONS : quand le livre est introuvable en ligne, la taille n'est plus inventée.
+        Elle vient du nombre de pages réel du livre (calculé depuis le fichier) et des
+        proportions de sa couverture. Les vraies dimensions trouvées en ligne restent prioritaires.
+     --------------------------------------------------------------- */
+  var FACTS_KEY = 'sinaread_book_facts', facts = lsGet(FACTS_KEY), factsBusy = false;
+  function imgRatio(src) {
+    return new Promise(function (res) {
+      var i = new Image();
+      i.onload = function () { res(i.naturalWidth && i.naturalHeight ? i.naturalWidth / i.naturalHeight : 0); };
+      i.onerror = function () { res(0); };
+      i.src = src;
+    });
+  }
+  // Pages estimées d'un EPUB : on compte le VRAI texte (balises retirées) et on divise par ~1900 caractères
+  // par page imprimée ; livre fait d'images : une page par fichier
+  async function epubPages(buf) {
+    var zip = await JSZip.loadAsync(buf), chars = 0, count = 0, raw = 0;
+    var names = Object.keys(zip.files).filter(function (n) {
+      return /\.(xhtml|html|htm)$/i.test(n) && !/(^|\/)(nav|toc|cover|titlepage)[^\/]*$/i.test(n) && !zip.files[n].dir;
+    });
+    for (var i = 0; i < names.length; i++) {
+      var f = zip.files[names[i]];
+      raw += (f._data && f._data.uncompressedSize) || 0; count++;
+      var t = await f.async('string');
+      t = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ');
+      chars += t.length;
+    }
+    if (!count) return 0;
+    if (count >= 20 && chars / count < 200) return Math.min(1500, count);
+    return Math.max(40, Math.min(1500, Math.round(chars / 1900)));
+  }
+  async function computeFacts(b) {
+    var f = facts[b.id] || {};
+    if (!f.ratio && !gen[b.id]) {
+      var src = b.coverUrl || (sinaDimsStore()[b.id] || {}).cover || '';
+      if (src) { var r = await imgRatio(src); if (r) f.ratio = Math.max(0.55, Math.min(0.8, Math.round(r * 1000) / 1000)); }
+    }
+    if (!f.pages || f.v !== 2) {
+      try {
+        var b64 = b.base64Data || await idbGetBookFile(b.id);
+        if (b64) { var p = await epubPages(base64ToBuffer(b64)); if (p) f.pages = p; }
+      } catch (e) { /* ignore */ }
+      f.v = 2;
+    }
+    facts[b.id] = f;
+    return f;
+  }
+  function refreshEstimateEntry(b) {
+    var d = sinaDimsStore()[b.id];
+    if (d && d.src === 'estimate') { var e = sinaEstimateDims(b); d.h = e.h; d.w = e.w; d.t = e.t; d.pages = e.pages; return true; }
+    return false;
+  }
+  async function factsAll() {
+    if (factsBusy) return; factsBusy = true;
+    try {
+      var changed = 0, list = libraryBooks.slice();
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i]; if (!b || !b.id) continue;
+        var f = facts[b.id];
+        if (f && f.pages && f.ratio && f.v === 2) continue;
+        var had = JSON.stringify(f || {});
+        f = await computeFacts(b);
+        if (JSON.stringify(f) !== had) { changed++; refreshEstimateEntry(b); }
+        await sleep(40);
+      }
+      if (changed) {
+        lsSet(FACTS_KEY, facts);
+        try { sinaSaveDims(); } catch (e) { /* ignore */ }
+        if (librarySortMode === 'size') refreshViews();
+        else try { if (libraryViewMode === 'shelf' || libraryViewMode === 'facing') libShelfLayout(); } catch (e) { /* ignore */ }
+      }
+    } finally { factsBusy = false; }
+  }
+  var _est = window.sinaEstimateDims;
+  window.sinaEstimateDims = function (book) {
+    var base = _est(book), f = facts[book.id];
+    if (!f || (!f.pages && !f.ratio)) return base;
+    var pages = f.pages || base.pages;
+    var h = f.pages ? Math.round(Math.max(17.5, Math.min(24, 18 + (pages - 150) / 150)) * 10) / 10 : base.h;
+    var ratio = f.ratio || 0.66;
+    return Object.assign({}, base, {
+      h: h, w: Math.round(h * ratio * 10) / 10,
+      t: Math.min(5.5, Math.round((pages * 0.0068 + 0.6) * 10) / 10), pages: pages, ratio: ratio
+    });
+  };
+  var _look = window.sinaLookupBookDims;
+  window.sinaLookupBookDims = async function (book, force) {
+    try { if (!facts[book.id] || !facts[book.id].pages || facts[book.id].v !== 2) { await computeFacts(book); lsSet(FACTS_KEY, facts); } } catch (e) { /* ignore */ }
+    return _look.call(this, book, force);
+  };
+
+  /* ---------------------------------------------------------------
+     5. « TOUT SÉLECTIONNER » partout où il y a « Sélectionner »
+     --------------------------------------------------------------- */
+  var SA_ON = 'Tout sélectionner', SA_OFF = 'Tout désélectionner';
+  // Bibliothèque
+  window.librarySelectAllToggle = function () {
+    var ids = getSortedLibraryBooks().map(function (b) { return b.id; });
+    var all = ids.length > 0 && ids.every(function (id) { return selectedLibraryBookIds.has(id); });
+    if (all) selectedLibraryBookIds.clear(); else ids.forEach(function (id) { selectedLibraryBookIds.add(id); });
+    document.querySelectorAll('#libraryGrid .book-card-3d').forEach(function (card) {
+      card.classList.toggle('selected', selectedLibraryBookIds.has(card.getAttribute('data-book-id')));
+    });
+    updateLibrarySelectionCount();
+  };
+  var _uls = window.updateLibrarySelectionCount;
+  window.updateLibrarySelectionCount = function () {
+    var r = _uls.apply(this, arguments);
+    try {
+      var sp = document.querySelector('#libSelectAllBtn span');
+      var ids = getSortedLibraryBooks().map(function (b) { return b.id; });
+      var all = ids.length > 0 && ids.every(function (id) { return selectedLibraryBookIds.has(id); });
+      if (sp) sp.textContent = all ? SA_OFF : SA_ON;
+    } catch (e) { /* ignore */ }
+    return r;
+  };
+  // Marque-pages, surlignages, notes
+  function bhTotal() { var k = bhSelectionMode, b = currentOpenedBook; return (b && k && b[k]) ? b[k].length : 0; }
+  window.bhSelectAllToggle = function () {
+    var n = bhTotal(); if (!bhSelectionMode || !n) return;
+    if (bhSelectedIndices.size >= n) bhSelectedIndices = new Set();
+    else { var s = new Set(); for (var i = 0; i < n; i++) s.add(i); bhSelectedIndices = s; }
+    rerenderForKind(bhSelectionMode);
+  };
+  var _rsb = window.refreshSelectionBars;
+  window.refreshSelectionBars = function () {
+    var r = _rsb.apply(this, arguments);
+    try {
+      var n = bhTotal(), all = n > 0 && bhSelectedIndices.size >= n;
+      document.querySelectorAll('.bh-selall-btn').forEach(function (b) { b.textContent = all ? SA_OFF : SA_ON; });
+    } catch (e) { /* ignore */ }
+    return r;
+  };
+  // Fenêtre « Ajouter des livres » (collections)
+  window.addBooksSelectAllToggle = function () {
+    var items = document.querySelectorAll('#addBooksToCollectionList .add-book-cover-item');
+    var all = items.length > 0 && Array.prototype.every.call(items, function (i) { return i.classList.contains('selected'); });
+    items.forEach(function (i) { i.classList.toggle('selected', !all); });
+    var b = document.getElementById('addBooksSelAllBtn'); if (b) b.textContent = all ? SA_ON : SA_OFF;
+  };
+  var _oab = window.openAddBooksToCollectionModal;
+  window.openAddBooksToCollectionModal = function () {
+    var r = _oab.apply(this, arguments);
+    var b = document.getElementById('addBooksSelAllBtn'); if (b) b.textContent = SA_ON;
+    return r;
+  };
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest && ev.target.closest('#addBooksToCollectionList .add-book-cover-item')) {
+      var items = document.querySelectorAll('#addBooksToCollectionList .add-book-cover-item');
+      var all = items.length > 0 && Array.prototype.every.call(items, function (i) { return i.classList.contains('selected'); });
+      var b = document.getElementById('addBooksSelAllBtn'); if (b) b.textContent = all ? SA_OFF : SA_ON;
+    }
+  });
+})();
+</script>
+
 </body>
 
 </html>
