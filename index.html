@@ -13522,6 +13522,19 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Couleur de fond actuelle du lecteur : sert au papier de la feuille
     // (recto sous le texte, verso) pour rester cohérent avec le thème choisi.
     function getCurlBaseColor() {
+      // Couleur réellement peinte derrière le texte (fond de la page dans l'iframe du livre) :
+      // la feuille doit avoir EXACTEMENT cette couleur, sinon la partie repliée se distingue.
+      try {
+        const sf = getLeafSourceFrame();
+        const d = sf && sf.contentDocument;
+        if (d && d.defaultView) {
+          for (const el of [d.body, d.documentElement]) {
+            if (!el) continue;
+            const m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+))?/.exec(d.defaultView.getComputedStyle(el).backgroundColor || '');
+            if (m && (m[4] === undefined || parseFloat(m[4]) > 0.95)) return { r: +m[1], g: +m[2], b: +m[3] };
+          }
+        }
+      } catch (e) { /* ignore */ }
       const readerView = document.getElementById('reader-view');
       let hex = readerView ? getComputedStyle(readerView).getPropertyValue('--reader-bg-color').trim() : '';
       if (!hex) {
@@ -13942,8 +13955,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return {
         dark, lum,
         shadow: curlMix(base, black, dark ? 0.9 : 0.78),
-        hi: curlMix(base, white, dark ? 0.12 : 0.4),
-        back: curlMix(base, white, dark ? 0.02 : 0.04),
+        hi: curlMix(base, white, dark ? 0.05 : 0.1),
+        back: base,
         ghost: dark ? 0.8 : 0.9,
         amp: dark ? 0.75 : 1
       };
