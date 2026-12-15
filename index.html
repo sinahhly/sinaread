@@ -5418,10 +5418,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         </div>
         <div id="dropboxActionsSection" style="display: none; flex-direction: column; gap: 10px;">
           <p style="color: #4caf50; font-weight: 600;"><i class="fa-solid fa-circle-check"></i> Connecté à Dropbox</p>
-          <button onclick="triggerDropboxBackup()" style="padding: 10px; background: var(--primary-color); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
+          <button id="dbxBackupBtn" onclick="triggerDropboxBackup()" style="padding: 10px; background: var(--primary-color); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
             <i class="fa-solid fa-cloud-arrow-up"></i> Sauvegarder maintenant
           </button>
-          <button onclick="triggerDropboxRestore()" style="padding: 10px; background: rgba(0,0,0,0.06); color: var(--text-color); border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
+          <button id="dbxRestoreBtn" onclick="triggerDropboxRestore()" style="padding: 10px; background: rgba(0,0,0,0.06); color: var(--text-color); border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
             <i class="fa-solid fa-cloud-arrow-down"></i> Restaurer depuis Dropbox
           </button>
           <button onclick="dropboxDiagnose()" style="padding: 10px; background: rgba(0,0,0,0.06); color: var(--text-color); border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
@@ -7890,11 +7890,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
 
     async function buildDropboxBackupPayloadRaw(lite) {
+      let __pd = 0;
       const booksWithContent = lite ? [] : await Promise.all(libraryBooks.map(async (b) => {
         let base64Data = b.base64Data;
         if (!base64Data && b.id) {
           try { base64Data = await idbGetBookFile(b.id); } catch (e) { base64Data = null; }
         }
+        if (typeof window.__sinaPrepProgress === 'function') window.__sinaPrepProgress(++__pd, libraryBooks.length);
         return Object.assign({}, b, { base64Data: base64Data || null });
       }));
 
@@ -8012,20 +8014,95 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // frappe ou réglage changé.
     let dropboxAutoBackupTimeout = null;
 
+    // ----- Sauvegarde / restauration : message et progression visibles pendant l'opération -----
+    function sinaDbxProgress(activeId, text) {
+      ['dbxBackupBtn', 'dbxRestoreBtn'].forEach((id) => {
+        const b = document.getElementById(id); if (!b) return;
+        if (b.dataset.orig === undefined) b.dataset.orig = b.innerHTML;
+        b.disabled = true; b.style.opacity = '0.6';
+        if (id === activeId) b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + text;
+      });
+      try { showDropboxSyncIndicator(text); } catch (e) { /* ignore */ }
+    }
+    function sinaDbxProgressEnd() {
+      ['dbxBackupBtn', 'dbxRestoreBtn'].forEach((id) => {
+        const b = document.getElementById(id); if (!b) return;
+        if (b.dataset.orig !== undefined) { b.innerHTML = b.dataset.orig; delete b.dataset.orig; }
+        b.disabled = false; b.style.opacity = '';
+      });
+    }
+    // Envoi avec pourcentage (fetch ne sait pas suivre un envoi).
+    function sinaDbxUploadWithProgress(path, body, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', 'https://content.dropboxapi.com/2/files/upload');
+        xhr.setRequestHeader('Authorization', 'Bearer ' + dropboxToken);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.setRequestHeader('Dropbox-API-Arg', dropboxAsciiSafeJSON({ path: path, mode: 'overwrite', mute: true }));
+        xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+        xhr.onload = () => {
+          if (xhr.status === 401) { reject(new Error('AUTH_EXPIRED')); return; }
+          if (xhr.status >= 200 && xhr.status < 300) { let j = null; try { j = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ } resolve(j); return; }
+          reject(new Error('Erreur Dropbox (' + xhr.status + ')'));
+        };
+        xhr.onerror = () => reject(new Error('Erreur réseau'));
+        xhr.send(body);
+      });
+    }
+    // Téléchargement avec pourcentage (si Dropbox donne la taille ; sinon message sans pourcentage).
+    async function sinaDbxDownloadWithProgress(path, onProgress) {
+      const res = await fetch('https://content.dropboxapi.com/2/files/download', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + dropboxToken, 'Dropbox-API-Arg': dropboxAsciiSafeJSON({ path: path }) }
+      });
+      if (res.status === 401) throw new Error('AUTH_EXPIRED');
+      if (!res.ok) throw new Error('Erreur Dropbox (' + res.status + ')');
+      const total = Number(res.headers.get('content-length')) || 0;
+      if (!res.body || !res.body.getReader || !total) return res.arrayBuffer();
+      const reader = res.body.getReader(), chunks = []; let got = 0;
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) break;
+        chunks.push(r.value); got += r.value.length;
+        if (onProgress) onProgress(Math.min(1, got / total));
+      }
+      const out = new Uint8Array(got); let o = 0;
+      chunks.forEach((c) => { out.set(c, o); o += c.length; });
+      return out.buffer;
+    }
+    function sinaPctReporter(btnId, label) {
+      let last = -1;
+      return (p) => { const v = Math.round(p * 100); if (v !== last) { last = v; sinaDbxProgress(btnId, label + ' ' + v + ' %'); } };
+    }
+
     async function triggerDropboxBackup() {
       if (!dropboxToken) { await customAlert("Veuillez d'abord vous connecter à Dropbox."); return; }
       if (!dropboxSyncSettled && libraryBooks.length === 0) {
         const ok = await customConfirm("Ta bibliothèque est vide ici et la synchronisation n'a pas encore eu lieu : sauvegarder maintenant risque d'écraser ta sauvegarde Dropbox. Continuer quand même ?", "Sauvegarder");
         if (!ok) return;
       }
+      if (window.__sinaDbxBusy) return;
+      window.__sinaDbxBusy = true;
       try {
+        sinaDbxProgress('dbxBackupBtn', 'Préparation de la sauvegarde…');
+        let lastPrep = -1;
+        window.__sinaPrepProgress = (d, t) => { if (d !== lastPrep && (d === t || d % 3 === 0)) { lastPrep = d; sinaDbxProgress('dbxBackupBtn', 'Préparation des livres ' + d + '/' + t + '…'); } };
         const payload = await buildDropboxBackupPayload();
-        await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+        window.__sinaPrepProgress = null;
+        const body = JSON.stringify(payload);
+        sinaDbxProgress('dbxBackupBtn', 'Envoi vers Dropbox… 0 %');
+        await sinaDbxUploadWithProgress('/sinaread_backup.json', body, sinaPctReporter('dbxBackupBtn', 'Envoi vers Dropbox…'));
+        sinaDbxProgressEnd();
         closeModal('dropboxSyncModal');
         sinaSyncNote('Sauvegardé sur Dropbox');
       } catch (e) {
+        window.__sinaPrepProgress = null;
+        sinaDbxProgressEnd(); hideDropboxSyncIndicator(0);
         if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return; }
         await customAlert("Erreur lors de la sauvegarde sur Dropbox.");
+      } finally {
+        window.__sinaDbxBusy = false;
+        sinaDbxProgressEnd();
       }
     }
 
@@ -8126,18 +8203,29 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     async function triggerDropboxRestore() {
       if (!dropboxToken) { await customAlert("Veuillez d'abord vous connecter à Dropbox."); return; }
+      if (window.__sinaDbxBusy) return;
+      window.__sinaDbxBusy = true;
       try {
-        const buffer = await dropboxDownloadFile('/sinaread_backup.json');
+        sinaDbxProgress('dbxRestoreBtn', 'Téléchargement de la sauvegarde…');
+        const buffer = await sinaDbxDownloadWithProgress('/sinaread_backup.json', sinaPctReporter('dbxRestoreBtn', 'Téléchargement de la sauvegarde…'));
+        sinaDbxProgress('dbxRestoreBtn', 'Restauration en cours…');
         const text = new TextDecoder('utf-8').decode(buffer);
         const data = JSON.parse(text);
         if (data.library) {
           await applyDropboxBackupPayload(data);
+          sinaDbxProgressEnd();
           closeModal('dropboxSyncModal');
           sinaSyncNote('Restauré depuis Dropbox');
+        } else {
+          sinaDbxProgressEnd(); hideDropboxSyncIndicator(0);
         }
       } catch (e) {
+        sinaDbxProgressEnd(); hideDropboxSyncIndicator(0);
         if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return; }
         await customAlert("Aucune sauvegarde trouvée sur Dropbox ou erreur lors de la restauration.");
+      } finally {
+        window.__sinaDbxBusy = false;
+        sinaDbxProgressEnd();
       }
     }
 
