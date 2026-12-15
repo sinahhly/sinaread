@@ -13915,9 +13915,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return {
         dark, lum,
         shadow: curlMix(base, black, dark ? 0.9 : 0.78),
-        hi: curlMix(base, white, dark ? 0.2 : 0.7),
-        back: curlMix(base, white, dark ? 0.06 : 0.3),
-        ghost: dark ? 0.42 : 0.5,
+        hi: curlMix(base, white, dark ? 0.12 : 0.4),
+        back: curlMix(base, white, dark ? 0.02 : 0.04),
+        ghost: dark ? 0.8 : 0.9,
         amp: dark ? 0.75 : 1
       };
     }
@@ -14160,7 +14160,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         ctx.restore();
         if (w > 0) {
           ctx.globalCompositeOperation = 'source-atop';
-          const hiA = 0.40 * T.amp * ramp * Math.exp(-Math.pow((w - 0.38) / 0.22, 2));
+          const hiA = 0.22 * T.amp * ramp * Math.exp(-Math.pow((w - 0.38) / 0.22, 2));
           const dkA = 0.30 * T.amp * ramp * Math.pow(w, 2.2);
           ctx.fillStyle = curlRgba(T.hi, hiA); ctx.fillRect(lo, -BIG, wd, 2 * BIG);
           ctx.fillStyle = curlRgba(T.shadow, dkA); ctx.fillRect(lo, -BIG, wd, 2 * BIG);
@@ -14177,7 +14177,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // courbe vers le haut, en dessous du verso. Sans elle, on voyait un « trou » où
       // la page en dessous apparaissait entre la page à plat et le pli.
       if (S.frontCanvas) {
-        const FS = 24;
+        const FS = 14;
         for (let i = 1; i <= FS; i++) {
           const t0 = (Math.PI / 2) * (i - 1) / FS, t1 = (Math.PI / 2) * i / FS;
           strip(d0 + R * Math.sin(t0), d0 + R * Math.sin(t1), d0 + R * t0, d0 + R * t1, (t0 + t1) / Math.PI, S.frontCanvas);
