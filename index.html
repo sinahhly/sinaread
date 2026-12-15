@@ -5458,6 +5458,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             <option value="link">Seulement ceux ajoutés par un lien</option>
             <option value="device">Seulement ceux ajoutés depuis l'appareil</option>
           </select>
+          <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
+            <input type="checkbox" id="dbxExportExistingToggle" onchange="sinaExportSetExisting(this.checked)" style="margin-top:3px;">
+            <span>Copier aussi automatiquement les livres déjà dans ma bibliothèque<br><span style="opacity:.6; font-size:.7rem;">Tous les livres, quelle que soit leur origine. Un livre déjà dans le dossier (même nom) ou déjà envoyé n'est jamais renvoyé.</span></span>
+          </label>
+          <button type="button" onclick="sinaExportExistingNow()" style="padding:8px 10px; border-radius:8px; border:1px solid rgba(0,0,0,0.2); background:transparent; color:inherit; cursor:pointer; font-size:0.8rem;"><i class="fa-solid fa-cloud-arrow-up"></i> Copier maintenant les livres de la bibliothèque</button>
           <button onclick="logoutDropbox()" style="background: none; border: none; color: #e53935; cursor: pointer; text-align: left; font-size: 0.8rem; margin-top: 5px;">Se déconnecter de Dropbox</button>
         </div>
         <hr style="border: none; border-top: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent); margin: 4px 0;">
@@ -8469,6 +8474,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     /* ===== ENVOI DES LIVRES AJOUTÉS VERS UN DOSSIER DROPBOX =====
        Chaque livre ajouté à la bibliothèque (fichier de l'appareil ou lien collé) est copié tel quel
        (EPUB ou PDF d'origine) dans le dossier choisi, sauf s'il y a déjà un fichier du même nom. */
+    const SINA_EXP_EXISTING = 'sinaread_dbx_export_existing', SINA_EXP_DONE = 'sinaread_dbx_export_done';
     const SINA_EXP_ON = 'sinaread_dbx_export_on', SINA_EXP_FOLDER = 'sinaread_dbx_export_folder', SINA_EXP_SCOPE = 'sinaread_dbx_export_scope';
     function sinaExpGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
     function sinaExpSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
@@ -8490,6 +8496,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const f = sinaExpFolder(), l = document.getElementById('dbxExportFolderLabel');
       if (l) l.textContent = f === null ? 'Aucun dossier choisi' : (f === '' ? 'Dropbox (racine)' : f);
       const s = document.getElementById('dbxExportScope'); if (s) s.value = sinaExpGet(SINA_EXP_SCOPE, 'all');
+      const x = document.getElementById('dbxExportExistingToggle'); if (x) x.checked = sinaExpGet(SINA_EXP_EXISTING, '0') === '1';
     }
     function sinaExportSetOn(on) {
       sinaExpSet(SINA_EXP_ON, on ? '1' : '0');
@@ -8534,55 +8541,148 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       sinaPickLoad();
     }
     function sinaPickChoose() {
-      sinaExpSet(SINA_EXP_FOLDER, sinaPickPath === '' ? '/' : sinaPickPath);
+      const next = sinaPickPath === '' ? '/' : sinaPickPath;
+      if (sinaExpGet(SINA_EXP_FOLDER, '') !== next) { try { localStorage.removeItem(SINA_EXP_DONE); } catch (e) { /* ignore */ } }
+      sinaExpSet(SINA_EXP_FOLDER, next);
       sinaExpSet(SINA_EXP_ON, '1');
       window.__sinaExpNames = null;
       closeModal('dropboxFolderPickModal');
       sinaExportRefreshUI();
+      sinaExportExistingAuto();
+    }
+    function sinaExportSetExisting(on) {
+      sinaExpSet(SINA_EXP_EXISTING, on ? '1' : '0');
+      if (on) { if (sinaExpFolder() === null) sinaOpenFolderPicker(); else sinaExportExistingAuto(); }
     }
 
     // --- Envoi d'un livre ---
     async function sinaExpNames(folder) {
       const c = window.__sinaExpNames;
-      if (c && c.folder === folder && Date.now() - c.at < 60000) return c.set;
+      if (c && c.folder === folder && Date.now() - c.at < 600000) return c.set;
       const set = new Set();
       (await sinaListDir(folder)).forEach((e) => { if (e['.tag'] === 'file') set.add(sinaExpNorm(e.name)); });
       window.__sinaExpNames = { folder: folder, at: Date.now(), set: set };
       return set;
     }
-    async function sinaExportBook(file, origin) {
-      if (!file || !sinaExportActive()) return 'off';
-      const scope = sinaExpGet(SINA_EXP_SCOPE, 'all');
-      if (scope !== 'all' && scope !== origin) return 'skipped';
-      if (!dropboxToken) { sinaExpNote('Dropbox non connecté : livre non copié', false); return 'offline'; }
+    function sinaExpDone() { try { const a = JSON.parse(localStorage.getItem(SINA_EXP_DONE) || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); } }
+    function sinaExpSaveDone(set) { try { localStorage.setItem(SINA_EXP_DONE, JSON.stringify(Array.from(set))); } catch (e) { /* ignore */ } }
+    // Date d'ajout du livre à la bibliothèque (l'identifiant « book_<horodatage> » la contient ; à défaut, la date d'import).
+    function sinaExpAddedAt(b) {
+      const m = /^book_(\d{10,13})/.exec(String((b && b.id) || ''));
+      if (m) return Number(m[1]);
+      const d = Date.parse(String((b && b.rawDate) || '') + 'T12:00:00Z');
+      return isNaN(d) ? undefined : d;
+    }
+    function sinaExpDateArg(ms) {
+      const n = Number(ms);
+      if (!n || n < 946684800000 || n > Date.now() + 86400000) return undefined;
+      return new Date(n).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    }
+    // Envoie un fichier dans le dossier choisi, sauf s'il y a déjà un fichier du même nom.
+    // Renvoie 'sent' | 'duplicate' | 'toobig' | 'auth' | 'error'.
+    async function sinaExpUpload(file, addedAt) {
       try {
         const folder = sinaExpFolder();
         const names = await sinaExpNames(folder);
         const norm = sinaExpNorm(file.name);
-        if (names.has(norm)) { sinaExpNote('Déjà dans ton dossier Dropbox', true); return 'duplicate'; }
-        if (file.size > 140 * 1024 * 1024) { sinaExpNote('Livre trop gros pour être copié dans Dropbox', false); return 'toobig'; }
+        if (names.has(norm)) return 'duplicate';
+        if (file.size > 140 * 1024 * 1024) return 'toobig';
         const safeName = String(file.name).replace(/[\\/:*?"<>|]/g, '_').trim();
+        const arg = { path: (folder || '') + '/' + safeName, mode: 'add', autorename: false, mute: true };
+        const cm = sinaExpDateArg(addedAt); if (cm) arg.client_modified = cm;
         const res = await fetch('https://content.dropboxapi.com/2/files/upload', {
           method: 'POST',
           headers: {
             'Authorization': 'Bearer ' + dropboxToken,
             'Content-Type': 'application/octet-stream',
-            'Dropbox-API-Arg': dropboxAsciiSafeJSON({ path: (folder || '') + '/' + safeName, mode: 'add', autorename: false, mute: true })
+            'Dropbox-API-Arg': dropboxAsciiSafeJSON(arg)
           },
           body: file
         });
         if (res.status === 401) throw new Error('AUTH_EXPIRED');
-        if (res.status === 409) { names.add(norm); sinaExpNote('Déjà dans ton dossier Dropbox', true); return 'duplicate'; }
+        if (res.status === 409) { names.add(norm); return 'duplicate'; }
         if (!res.ok) throw new Error('Erreur Dropbox (' + res.status + ')');
         names.add(norm);
-        sinaExpNote('Livre copié dans ton dossier Dropbox', true);
         return 'sent';
       } catch (e) {
         if (e && e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return 'auth'; }
         console.error('Copie du livre vers Dropbox', e);
-        sinaExpNote('Copie du livre vers Dropbox impossible', false);
         return 'error';
       }
+    }
+    // Un livre vient d'être ajouté à la bibliothèque.
+    async function sinaExportBook(file, origin) {
+      if (!file || !sinaExportActive()) return 'off';
+      const scope = sinaExpGet(SINA_EXP_SCOPE, 'all');
+      if (scope !== 'all' && scope !== origin) return 'skipped';
+      if (!dropboxToken) { sinaExpNote('Dropbox non connecté : livre non copié', false); return 'offline'; }
+      const st = await sinaExpUpload(file, Date.now());
+      if (st === 'sent' || st === 'duplicate') { const d = sinaExpDone(); d.add(sinaExpNorm(file.name)); sinaExpSaveDone(d); }
+      if (st === 'sent') sinaExpNote('Livre copié dans ton dossier Dropbox', true);
+      else if (st === 'duplicate') sinaExpNote('Déjà dans ton dossier Dropbox', true);
+      else if (st === 'toobig') sinaExpNote('Livre trop gros pour être copié dans Dropbox', false);
+      else if (st === 'error') sinaExpNote('Copie du livre vers Dropbox impossible', false);
+      return st;
+    }
+
+    // Livres déjà présents dans la bibliothèque : copiés une seule fois chacun (jamais renvoyés), quelle que soit leur origine.
+    function sinaExpFileFromBase64(b64, name, mime) {
+      const bin = atob(b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return new File([u8], name, { type: mime });
+    }
+    async function sinaExportExisting(manual) {
+      if (window.__sinaExpBulk) return;
+      if (!dropboxToken) { if (manual) sinaExpNote('Dropbox non connecté', false); return; }
+      if (sinaExpFolder() === null) { if (manual) sinaOpenFolderPicker(); return; }
+      if (!manual && !sinaExportActive()) return;
+      const done = sinaExpDone(), seenNorm = new Set(), todo = [];
+      libraryBooks.forEach((b) => {
+        if (!b || !b.id || b.isInLibrary === false || !b.title) return;
+        const n = sinaExpNorm(b.title);
+        if (!n || done.has(n) || seenNorm.has(n)) return;
+        seenNorm.add(n); todo.push({ b: b, n: n });
+      });
+      if (!todo.length) { if (manual) sinaExpNote('Tout est déjà dans ton dossier Dropbox', true); return; }
+      window.__sinaExpBulk = true;
+      let sent = 0, skipped = 0, stopped = false;
+      try {
+        const names = await sinaExpNames(sinaExpFolder());
+        for (let i = 0; i < todo.length; i++) {
+          if (!sinaExportActive() && !manual) { stopped = true; break; }
+          const b = todo[i].b, n = todo[i].n;
+          if (names.has(n)) { done.add(n); skipped++; continue; }   // déjà dans le dossier : rien à envoyer
+          showDropboxSyncIndicator('Copie dans Dropbox : ' + (i + 1) + '/' + todo.length + '…');
+          let b64 = null, ext = 'epub';
+          if (b.hasPdf) { try { b64 = await idbGetBookFile(b.id + '::pdf'); if (b64) ext = 'pdf'; } catch (e) { b64 = null; } }
+          if (!b64) {
+            b64 = b.base64Data || null;
+            if (!b64) { try { b64 = await idbGetBookFile(b.id); } catch (e) { b64 = null; } }
+            ext = /^JVBER/.test(b64 || '') ? 'pdf' : 'epub';
+          }
+          if (!b64) continue;                                        // contenu pas disponible ici : on réessaiera plus tard
+          const file = sinaExpFileFromBase64(b64, b.title + '.' + ext, ext === 'pdf' ? 'application/pdf' : 'application/epub+zip');
+          const st = await sinaExpUpload(file, sinaExpAddedAt(b));
+          if (st === 'sent') { sent++; done.add(n); }
+          else if (st === 'duplicate') { skipped++; done.add(n); }
+          else if (st === 'toobig') { done.add(n); }
+          else { stopped = true; break; }                            // coupure réseau / session expirée : on arrête, reprise plus tard
+          if ((i + 1) % 5 === 0) sinaExpSaveDone(done);
+        }
+      } catch (e) {
+        console.error('Copie des livres existants', e); stopped = true;
+      } finally {
+        sinaExpSaveDone(done);
+        window.__sinaExpBulk = false;
+      }
+      if (stopped) sinaExpNote('Copie des livres interrompue (' + sent + ' envoyé' + (sent > 1 ? 's' : '') + ') — reprise à la prochaine synchro', false);
+      else if (sent) sinaExpNote(sent + (sent > 1 ? ' livres copiés' : ' livre copié') + ' dans ton dossier Dropbox', true);
+      else { try { hideDropboxSyncIndicator(300); } catch (e) { /* ignore */ } if (manual) sinaExpNote('Tout est déjà dans ton dossier Dropbox', true); }
+    }
+    function sinaExportExistingNow() { sinaExportExisting(true); }
+    function sinaExportExistingAuto() {
+      if (sinaExpGet(SINA_EXP_EXISTING, '0') !== '1' || !sinaExportActive()) return;
+      sinaExportExisting(false);
     }
     /* ===== fin envoi des livres vers un dossier Dropbox ===== */
 
@@ -8650,6 +8750,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         // On note ce qui vient d'arriver, puis on télécharge le contenu des livres reçus qui manquent ici.
         try { sinaPullCommit(); await sinaFetchMissingBookFiles(); }
         catch (e) { if (e && e.message === 'AUTH_EXPIRED') throw e; console.error('Synchro : contenu des livres', e); }
+        setTimeout(() => { try { sinaExportExistingAuto(); } catch (e) { /* ignore */ } }, 2500);
         // Ce qui n'existe qu'ici (ou a été modifié hors-ligne) part maintenant vers Dropbox.
         if (force) {
           // Synchro manuelle : la version fusionnée (qui contient ta lecture hors-ligne) repart vers Dropbox tout de suite.
@@ -20495,7 +20596,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (!tile) return;
       const covers = grid.querySelectorAll('.book-card-3d .book-cover');
       const last = covers[covers.length - 1];
-      if (!last) return; // aucun livre : taille par défaut
+      if (!last) {
+        // aucun livre : mêmes proportions que la case « Nouvelle collection » (page Collections)
+        if (gridId === 'libraryGrid') { tile.style.width = '100%'; tile.style.height = 'auto'; tile.style.aspectRatio = '2 / 3'; }
+        return;
+      }
       const apply = () => {
         const h = last.getBoundingClientRect().height;
         if (h > 0) { tile.style.width = '100%'; tile.style.aspectRatio = 'auto'; tile.style.height = h + 'px'; }
