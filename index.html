@@ -7838,13 +7838,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       window.__sinaLastRemote = keep;
     }
     // Avant l'envoi : pour une catégorie décochée, on remet dans la sauvegarde ce qui est déjà sur Dropbox.
-    async function sinaKeepRemoteForUnsynced(payload) {
+    async function sinaKeepRemoteForUnsynced(payload, path) {
       const offT = !sinaSyncFlag('theme'), offR = !sinaSyncFlag('reader');
       if (!offT && !offR) return payload;
       let rem = window.__sinaLastRemote;
       if (!rem) {
         try {
-          const buf = await dropboxDownloadFile('/sinaread_backup.json');
+          const buf = await dropboxDownloadFile(path || '/sinaread_backup.json');
           rem = JSON.parse(new TextDecoder('utf-8').decode(buf));
           sinaRememberRemoteSettings(rem);
         } catch (e) { rem = null; }
@@ -7854,8 +7854,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return payload;
     }
 
-    async function buildDropboxBackupPayloadRaw() {
-      const booksWithContent = await Promise.all(libraryBooks.map(async (b) => {
+    async function buildDropboxBackupPayloadRaw(lite) {
+      const booksWithContent = lite ? [] : await Promise.all(libraryBooks.map(async (b) => {
         let base64Data = b.base64Data;
         if (!base64Data && b.id) {
           try { base64Data = await idbGetBookFile(b.id); } catch (e) { base64Data = null; }
@@ -7986,9 +7986,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try {
         const payload = await buildDropboxBackupPayload();
         await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
-        markSyncDone(); updateBookSyncIcons(); updateSyncButton();
-        await customAlert("Sauvegarde effectuée avec succès sur Dropbox !");
         closeModal('dropboxSyncModal');
+        sinaSyncNote('Sauvegardé sur Dropbox');
       } catch (e) {
         if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return; }
         await customAlert("Erreur lors de la sauvegarde sur Dropbox.");
@@ -8011,9 +8010,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (dropboxAutoBackupTimeout) clearTimeout(dropboxAutoBackupTimeout);
       dropboxAutoBackupTimeout = setTimeout(async () => {
         try {
-          const payload = await buildDropboxBackupPayload();
-          await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+          await sinaSyncPush();
           markSyncDone(); updateBookSyncIcons(); updateSyncButton();
+          sinaSyncNote('Envoyé sur Dropbox');
         } catch (e) {
           if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); }
         }
@@ -8060,13 +8059,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     async function dropboxDeleteBackup() {
       if (!dropboxToken) { await customAlert("Veuillez d'abord vous connecter à Dropbox."); return; }
-      const ok = await customConfirm("Supprimer la sauvegarde sur Dropbox ? Tes livres restent sur cet appareil, mais la copie commune à tous tes appareils sera effacée (une nouvelle sera créée à la prochaine synchro).", "Supprimer", "Annuler");
+      const ok = await customConfirm("Supprimer la sauvegarde complète sur Dropbox ? Tes livres restent sur cet appareil et la synchronisation n'est pas touchée.", "Supprimer", "Annuler");
       if (!ok) return;
       try {
         await dropboxApiCall('files/delete_v2', { path: '/sinaread_backup.json' });
         window.__sinaLastRemote = null;
-        markSyncDirty(true); updateBookSyncIcons(); if (typeof updateSyncButton === 'function') updateSyncButton();
-        await customAlert("Sauvegarde supprimée. Appuie sur « Synchroniser » sur l'appareil qui a tes livres pour en créer une nouvelle.");
+        await customAlert("Sauvegarde supprimée. Utilise « Sauvegarder maintenant » pour en créer une nouvelle.");
       } catch (e) {
         if (e && e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return; }
         if (/not_found|\(409\)/.test(String(e && e.message))) { await customAlert("Il n'y a aucune sauvegarde à supprimer sur Dropbox."); return; }
@@ -8081,9 +8079,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (dropboxAutoBackupTimeout) clearTimeout(dropboxAutoBackupTimeout);
       dropboxAutoBackupTimeout = setTimeout(async () => {
         try {
-          const payload = await buildDropboxBackupPayload();
-          await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+          await sinaSyncPush();
           markSyncDone(); updateBookSyncIcons(); updateSyncButton();
+          sinaSyncNote('Envoyé sur Dropbox');
         } catch (e) { if (e && e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); } }
       }, 200);
     }
@@ -8099,8 +8097,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const data = JSON.parse(text);
         if (data.library) {
           await applyDropboxBackupPayload(data);
-          await customAlert("Restauration depuis Dropbox réussie !");
           closeModal('dropboxSyncModal');
+          sinaSyncNote('Restauré depuis Dropbox');
         }
       } catch (e) {
         if (e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return; }
@@ -8134,6 +8132,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       setTimeout(() => {
         if (dropboxAutoSyncIndicator) dropboxAutoSyncIndicator.style.opacity = '0';
       }, delay || 0);
+    }
+
+    // Petit message discret (✓) en haut de l'écran : « Envoyé sur Dropbox », « Reçu depuis Dropbox », etc.
+    function sinaSyncNote(text, ms) {
+      try {
+        showDropboxSyncIndicator(text);
+        dropboxAutoSyncIndicator.innerHTML = '<i class="fa-solid fa-circle-check"></i> ' + text;
+        hideDropboxSyncIndicator(ms || 2200);
+      } catch (e) { /* ignore */ }
     }
 
     // Fusion (au lieu de remplacement) : les livres, notes, collections, journal de
@@ -8248,6 +8255,187 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return { merged: merged, addedBooks: addedBooks, remoteWon: remoteWon, settingsRemote: remoteSettingsWin };
     }
 
+    /* ===== SYNCHRO PAR LIVRE (v2) =====
+       Dropbox /sinaread_sync/ :
+         library.json        → petit fichier : réglages, collections, objectifs, journal de lecture, ordre des livres
+         books/<clé>.json    → l'état d'UN livre (position, marque-pages, surlignages, notes…), sans le contenu
+         files/<clé>.json    → le contenu du livre : envoyé UNE fois, téléchargé seulement si le livre manque ici
+       La « clé » vient du titre + auteur + format : le même livre sur deux téléphones tombe sur le même fichier.
+       La sauvegarde complète (/sinaread_backup.json, boutons « Sauvegarder » / « Restaurer ») reste à part. */
+    const SINA_SYNC_DIR = '/sinaread_sync';
+    const SINA_SEEN_KEY = 'sinaread_sync2_seen';   // clé → empreinte Dropbox de l'état déjà reçu
+    const SINA_SENT_KEY = 'sinaread_sync2_sent';   // clé → signature de l'état connu sur Dropbox
+    const SINA_FILES_KEY = 'sinaread_sync2_files'; // clé → contenu déjà sur Dropbox
+    function sinaLoadMap(k) { try { const o = JSON.parse(localStorage.getItem(k) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+    function sinaSaveMap(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+    function sinaDecode(buf) { return new TextDecoder('utf-8').decode(buf); }
+    function sinaIsNotFound(e) { return /\(409\)/.test(String(e && e.message)); }
+    function sinaHash(str) {
+      let h1 = 0x811c9dc5, h2 = 5381;
+      for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 ^= c; h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ c); }
+      return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+    }
+    function sinaStable(v) {
+      if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+      if (Array.isArray(v)) return '[' + v.map(sinaStable).join(',') + ']';
+      return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => JSON.stringify(k) + ':' + sinaStable(v[k])).join(',') + '}';
+    }
+    function sinaBookKeyStr(b) {
+      const n = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      const t = n(b && b.title);
+      return t ? (t + '|' + n(b.author) + '|' + (b.hasPdf ? 'pdf' : 'epub')) : null;
+    }
+    function sinaFileKey(b) { return 'b' + sinaHash(sinaBookKeyStr(b) || ('id:' + (b && b.id))); }
+    // État d'un livre tel qu'on l'envoie (sans son contenu) et sa signature (sans l'identifiant, propre à chaque appareil).
+    function sinaBookState(b) { const s = Object.assign({}, b); delete s.base64Data; return s; }
+    function sinaStateSig(b) { const s = sinaBookState(b); delete s.id; return sinaHash(sinaStable(s)); }
+    async function sinaPool(items, n, fn) {
+      let i = 0;
+      const worker = async () => { while (i < items.length) { const it = items[i++]; await fn(it); } };
+      await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+    }
+    async function sinaListDir(path) {
+      let out = [];
+      try {
+        let r = await dropboxApiCall('files/list_folder', { path: path, limit: 2000 });
+        out = r.entries || [];
+        while (r.has_more) { r = await dropboxApiCall('files/list_folder/continue', { cursor: r.cursor }); out = out.concat(r.entries || []); }
+      } catch (e) {
+        if (sinaIsNotFound(e)) return [];
+        throw e;
+      }
+      return out;
+    }
+    // Ordre des livres (glisser-déposer) : horodaté pour que le plus récent gagne d'un appareil à l'autre.
+    function sinaGetOrderAt() { try { return Number(localStorage.getItem('sinaread_order_at')) || 0; } catch (e) { return 0; } }
+    function sinaReorderByKeys(list, keys) {
+      const pos = new Map(); (keys || []).forEach((k, i) => { if (!pos.has(k)) pos.set(k, i); });
+      const known = [], rest = [];
+      list.forEach((b) => { (pos.has(sinaFileKey(b)) ? known : rest).push(b); });
+      known.sort((a, b) => pos.get(sinaFileKey(a)) - pos.get(sinaFileKey(b)));
+      return known.concat(rest);
+    }
+
+    // RÉCEPTION : ne télécharge que les livres dont l'état a changé sur Dropbox (ou qui manquent ici).
+    // Renvoie un objet de même forme que l'ancienne sauvegarde (pour réutiliser mergeBackupWithLocal), ou null.
+    async function sinaSyncPull() {
+      const seen = sinaLoadMap(SINA_SEEN_KEY);
+      const entries = await sinaListDir(SINA_SYNC_DIR + '/books');
+      const remote = {};
+      entries.forEach((e) => { if (e['.tag'] === 'file' && /\.json$/.test(e.name)) remote[e.name.replace(/\.json$/, '')] = e.content_hash || e.rev || e.server_modified || 'x'; });
+      let lib = null;
+      try { lib = JSON.parse(sinaDecode(await dropboxDownloadFile(SINA_SYNC_DIR + '/library.json'))); }
+      catch (e) { if (!sinaIsNotFound(e)) throw e; }
+      window.__sinaRemoteSigs = {}; window.__sinaRemoteHash = {};
+      if (!lib && !Object.keys(remote).length) {
+        // Première fois avec la synchro par livre : on repart de l'ancienne sauvegarde commune (si elle existe).
+        try { return JSON.parse(sinaDecode(await dropboxDownloadFile('/sinaread_backup.json'))); }
+        catch (e) { if (!sinaIsNotFound(e)) throw e; return null; }
+      }
+      const here = new Set(libraryBooks.map(sinaFileKey));
+      const wanted = Object.keys(remote).filter((fk) => remote[fk] !== seen[fk] || !here.has(fk));
+      const states = [];
+      await sinaPool(wanted, 4, async (fk) => {
+        try {
+          const st = JSON.parse(sinaDecode(await dropboxDownloadFile(SINA_SYNC_DIR + '/books/' + fk + '.json')));
+          states.push(st);
+          window.__sinaRemoteSigs[fk] = sinaStateSig(st);
+          window.__sinaRemoteHash[fk] = remote[fk];
+        } catch (e) { if (!sinaIsNotFound(e)) throw e; }
+      });
+      return Object.assign({}, lib || {}, { library: states });
+    }
+    // Après la fusion : on note ce qu'on a reçu, et ce qui est déjà identique sur Dropbox n'est pas renvoyé.
+    function sinaPullCommit() {
+      const seen = sinaLoadMap(SINA_SEEN_KEY), sent = sinaLoadMap(SINA_SENT_KEY);
+      const sigs = window.__sinaRemoteSigs || {}, hashes = window.__sinaRemoteHash || {};
+      libraryBooks.forEach((b) => {
+        const fk = sinaFileKey(b);
+        if (!(fk in sigs)) return;
+        seen[fk] = hashes[fk];
+        if (sinaStateSig(b) === sigs[fk]) sent[fk] = sigs[fk];
+      });
+      sinaSaveMap(SINA_SEEN_KEY, seen); sinaSaveMap(SINA_SENT_KEY, sent);
+      window.__sinaRemoteSigs = {}; window.__sinaRemoteHash = {};
+    }
+    // Livres reçus sans contenu : on télécharge le contenu (une seule fois) depuis files/.
+    async function sinaFetchMissingBookFiles() {
+      const files = sinaLoadMap(SINA_FILES_KEY);
+      let got = 0, shown = false;
+      const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      for (const b of libraryBooks) {
+        if (!b || !b.id || b.base64Data) continue;
+        let local = null;
+        try { local = await idbGetBookFile(b.id); } catch (e) { local = null; }
+        if (local) { b.base64Data = local; continue; }
+        const fk = sinaFileKey(b);
+        try {
+          showDropboxSyncIndicator('Réception : ' + esc(b.title || 'livre') + '…'); shown = true;
+          const obj = JSON.parse(sinaDecode(await dropboxDownloadFile(SINA_SYNC_DIR + '/files/' + fk + '.json')));
+          if (obj && obj.base64Data) { await idbSetBookFile(b.id, obj.base64Data); b.base64Data = obj.base64Data; files[fk] = 1; got++; }
+        } catch (e) {
+          if (e && e.message === 'AUTH_EXPIRED') throw e;
+          // 409 : le contenu n'a pas encore été envoyé par l'autre appareil ; on réessaiera à la prochaine synchro.
+        }
+      }
+      sinaSaveMap(SINA_FILES_KEY, files);
+      if (got) { try { renderDashboard(); } catch (e) { /* ignore */ } }
+      if (got) sinaSyncNote(got + (got > 1 ? ' livres reçus' : ' livre reçu') + ' depuis Dropbox');
+      else if (shown) hideDropboxSyncIndicator(300);
+    }
+
+    // ENVOI : seuls les livres modifiés partent (leur état), le contenu une seule fois, et le petit fichier de réglages.
+    async function sinaSyncPush() {
+      const seen = sinaLoadMap(SINA_SEEN_KEY), sent = sinaLoadMap(SINA_SENT_KEY), files = sinaLoadMap(SINA_FILES_KEY);
+      const entries = await sinaListDir(SINA_SYNC_DIR + '/books');
+      const remote = {};
+      entries.forEach((e) => { if (e['.tag'] === 'file' && /\.json$/.test(e.name)) remote[e.name.replace(/\.json$/, '')] = e.content_hash || e.rev || e.server_modified || 'x'; });
+      const jobs = [];
+      libraryBooks.forEach((b) => {
+        if (!b || !b.id) return;
+        const fk = sinaFileKey(b), sig = sinaStateSig(b);
+        if (sent[fk] !== sig) jobs.push({ b: b, fk: fk, sig: sig });
+      });
+      await sinaPool(jobs, 3, async (j) => {
+        let toSend = j.b, mergedWithRemote = false;
+        if (remote[j.fk] && remote[j.fk] !== seen[j.fk]) {
+          // Quelqu'un d'autre a modifié ce livre depuis notre dernière réception : on fusionne avant d'écraser.
+          try {
+            const rs = JSON.parse(sinaDecode(await dropboxDownloadFile(SINA_SYNC_DIR + '/books/' + j.fk + '.json')));
+            const m = (mergeBackupWithLocal({ library: [rs] }, false).merged.library || []).find((x) => sinaFileKey(x) === j.fk);
+            if (m) { toSend = m; mergedWithRemote = true; }
+          } catch (e) { if (e && e.message === 'AUTH_EXPIRED') throw e; }
+        }
+        const res = await dropboxUploadFile(SINA_SYNC_DIR + '/books/' + j.fk + '.json', JSON.stringify(sinaBookState(toSend)));
+        // Si on a fusionné, on laisse « seen » tel quel : la prochaine réception rapatriera la version fusionnée ici.
+        if (!mergedWithRemote) { seen[j.fk] = (res && (res.content_hash || res.rev)) || ''; sent[j.fk] = j.sig; }
+      });
+      // Contenu des livres : une seule fois par livre.
+      const need = libraryBooks.filter((b) => b && b.id && !files[sinaFileKey(b)]);
+      if (need.length) {
+        (await sinaListDir(SINA_SYNC_DIR + '/files')).forEach((e) => { if (e['.tag'] === 'file') files[e.name.replace(/\.json$/, '')] = 1; });
+        for (const b of need) {
+          const fk = sinaFileKey(b);
+          if (files[fk]) continue;
+          let content = b.base64Data;
+          if (!content) { try { content = await idbGetBookFile(b.id); } catch (e) { content = null; } }
+          if (!content) continue;
+          await dropboxUploadFile(SINA_SYNC_DIR + '/files/' + fk + '.json', JSON.stringify({ id: b.id, base64Data: content }));
+          files[fk] = 1;
+        }
+      }
+      // Petit fichier commun : réglages, collections, objectifs, journal, ordre des livres.
+      const core = await buildDropboxBackupPayloadRaw(true);
+      delete core.library;
+      await sinaKeepRemoteForUnsynced(core, SINA_SYNC_DIR + '/library.json');
+      core.libraryOrder = libraryBooks.map(sinaFileKey);
+      core.orderAt = sinaGetOrderAt();
+      core.version = 2;
+      await dropboxUploadFile(SINA_SYNC_DIR + '/library.json', JSON.stringify(core));
+      sinaSaveMap(SINA_SEEN_KEY, seen); sinaSaveMap(SINA_SENT_KEY, sent); sinaSaveMap(SINA_FILES_KEY, files);
+    }
+    /* ===== fin synchro par livre (v2) ===== */
+
     // Mode de synchronisation : MANUEL par défaut (bouton « Synchroniser » sur l'accueil).
     // Réglable dans la fenêtre Dropbox : « Synchroniser automatiquement au lancement ».
     function isAutoSyncOn() { try { return localStorage.getItem('sinaread_auto_sync_launch') === '1'; } catch (e) { return false; } }
@@ -8269,17 +8457,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
       dropboxSyncRunning = true;
       window.__sinaSyncChanges = [];
+      window.__sinaSyncReceived = false;
       let status = 'ok';
       try {
         showDropboxSyncIndicator(force ? 'Réception depuis Dropbox…' : 'Synchronisation…');
-        let data = null;
-        try {
-          const buffer = await dropboxDownloadFile('/sinaread_backup.json');
-          data = JSON.parse(new TextDecoder('utf-8').decode(buffer));
-        } catch (e) {
-          // 409 = aucune sauvegarde n'existe encore sur Dropbox : on peut envoyer la nôtre.
-          if (!/\(409\)/.test(String(e && e.message))) throw e;
-        }
+        // Réception livre par livre (rien sur Dropbox encore = null : on pourra envoyer le nôtre).
+        let data = await sinaSyncPull();
 
         sinaRememberRemoteSettings(data);
         const remoteTime = data && data.timestamp ? new Date(data.timestamp).getTime() : 0;
@@ -8293,28 +8476,35 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         if (data && data.library) {
           const r = mergeBackupWithLocal(data, remoteNewer);
+          // Ordre des livres (glisser-déposer) : la version la plus récente gagne.
+          const orderWin = Array.isArray(data.libraryOrder) && (Number(data.orderAt) || 0) > sinaGetOrderAt();
+          if (orderWin) r.merged.library = sinaReorderByKeys(r.merged.library, data.libraryOrder);
           try {
             window.__sinaSyncChanges = (r.merged.library || []).filter((m) => {
               const l = libraryBooks.find((x) => x.id === m.id);
               return l && (l.lastCfi || null) !== (m.lastCfi || null);
             }).map((m) => (m.title || '?') + ' → ' + Math.round(m.progress || 0) + ' %');
           } catch (e) { window.__sinaSyncChanges = []; }
-          if (remoteNewer || r.addedBooks > 0 || r.remoteWon > 0 || r.settingsRemote) {
+          if (remoteNewer || r.addedBooks > 0 || r.remoteWon > 0 || r.settingsRemote || orderWin) {
             await applyDropboxBackupPayload(r.merged);
+            if (orderWin) { try { localStorage.setItem('sinaread_order_at', String(Number(data.orderAt) || 0)); } catch (e) { /* ignore */ } }
+            window.__sinaSyncReceived = true;
             if (remoteNewer && r.addedBooks === 0 && r.remoteWon === 0) localStorage.setItem('sinaread_local_timestamp', data.timestamp);
-            if (!force) { showDropboxSyncIndicator('Synchronisé'); hideDropboxSyncIndicator(1500); }
+            if (!force) { sinaSyncNote('Reçu depuis Dropbox'); }
           } else {
             if (!force) hideDropboxSyncIndicator(300);
           }
         } else {
           if (!force) hideDropboxSyncIndicator(300);
         }
+        // On note ce qui vient d'arriver, puis on télécharge le contenu des livres reçus qui manquent ici.
+        try { sinaPullCommit(); await sinaFetchMissingBookFiles(); }
+        catch (e) { if (e && e.message === 'AUTH_EXPIRED') throw e; console.error('Synchro : contenu des livres', e); }
         // Ce qui n'existe qu'ici (ou a été modifié hors-ligne) part maintenant vers Dropbox.
         if (force) {
           // Synchro manuelle : la version fusionnée (qui contient ta lecture hors-ligne) repart vers Dropbox tout de suite.
           showDropboxSyncIndicator('Envoi vers Dropbox…');
-          const payload = await buildDropboxBackupPayload();
-          await dropboxUploadFile('/sinaread_backup.json', JSON.stringify(payload));
+          await sinaSyncPush();
           dropboxBackupPending = false;
           markSyncDone();
         } else if (dropboxBackupPending || localTime > remoteTime) { dropboxBackupPending = false; triggerDropboxAutoBackup(); }
@@ -8344,8 +8534,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (st === 'ok') {
         const ch = window.__sinaSyncChanges || [];
         const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-        showDropboxSyncIndicator('Synchronisé' + (ch.length ? ' — position mise à jour : ' + ch.slice(0, 3).map(esc).join(' ; ') : ''));
-        hideDropboxSyncIndicator(ch.length ? 4500 : 1500);
+        const what = (window.__sinaSyncReceived ? 'Reçu depuis Dropbox · ' : '') + 'Envoyé sur Dropbox';
+        sinaSyncNote(what + (ch.length ? ' — position mise à jour : ' + ch.slice(0, 3).map(esc).join(' ; ') : ''), ch.length ? 4500 : 2200);
       }
       else if (st === 'busy') { await customAlert("Une synchronisation est déjà en cours."); }
       else if (st === 'auth') { dropboxHandleAuthExpired(); }
@@ -21364,6 +21554,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
       const [moved] = libraryBooks.splice(fromIndex, 1);
       libraryBooks.splice(toIndex, 0, moved);
+      try { localStorage.setItem('sinaread_order_at', String(Date.now())); } catch (e) { /* ignore */ }
 
       saveAppData();
       renderLibraryGrid();
