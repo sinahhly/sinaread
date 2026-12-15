@@ -5444,6 +5444,20 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             <span>Synchroniser les réglages du lecteur<br><span style="opacity:.6; font-size:.7rem;">Thème du lecteur, couleurs, police, taille, marges, interlignes, luminosité, flèches de navigation, animation des pages.</span></span>
           </label>
           <p style="font-size:.7rem; opacity:.6; margin:-2px 0 0;">Toujours synchronisés : livres, position de lecture, marque-pages, surlignages, notes, calendrier et statistiques.</p>
+          <hr style="border: none; border-top: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent); margin: 2px 0;">
+          <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
+            <input type="checkbox" id="dbxExportToggle" onchange="sinaExportSetOn(this.checked)" style="margin-top:3px;">
+            <span>Copier mes nouveaux livres dans un dossier Dropbox<br><span style="opacity:.6; font-size:.7rem;">Chaque livre ajouté à la bibliothèque est copié dans le dossier choisi, sauf s'il y a déjà un fichier du même nom.</span></span>
+          </label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" onclick="sinaOpenFolderPicker()" style="padding:8px 10px; border-radius:8px; border:1px solid rgba(0,0,0,0.2); background:transparent; color:inherit; cursor:pointer; font-size:0.8rem; white-space:nowrap;"><i class="fa-solid fa-folder-open"></i> Choisir le dossier</button>
+            <span id="dbxExportFolderLabel" style="font-size:0.75rem; opacity:.75; min-width:0; word-break:break-word;">Aucun dossier choisi</span>
+          </div>
+          <select id="dbxExportScope" onchange="sinaExportSetScope(this.value)" style="padding:8px; border-radius:8px; border:1px solid rgba(0,0,0,0.2); background:var(--card-bg); color:var(--text-color); font-size:0.8rem;">
+            <option value="all">Tous les livres ajoutés</option>
+            <option value="link">Seulement ceux ajoutés par un lien</option>
+            <option value="device">Seulement ceux ajoutés depuis l'appareil</option>
+          </select>
           <button onclick="logoutDropbox()" style="background: none; border: none; color: #e53935; cursor: pointer; text-align: left; font-size: 0.8rem; margin-top: 5px;">Se déconnecter de Dropbox</button>
         </div>
         <hr style="border: none; border-top: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent); margin: 4px 0;">
@@ -5454,6 +5468,21 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           <p style="font-size: 0.7rem; opacity: 0.6; margin-top: 6px;">Efface définitivement tous les livres, notes, surlignages, statistiques et réglages de l'appareil. Cette action est irréversible.</p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="modal" id="dropboxFolderPickModal">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3>Choisir le dossier</h3>
+        <button class="icon-btn" style="color:var(--text-color);" onclick="closeModal('dropboxFolderPickModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:0.8rem; opacity:0.85;">
+        <button class="icon-btn" id="dbxPickUpBtn" style="color:var(--text-color); font-size:1rem; display:none;" onclick="sinaPickGoUp()"><i class="fa-solid fa-arrow-up"></i></button>
+        <span id="dbxPickPathLabel">Dropbox (racine)</span>
+      </div>
+      <div id="dbxPickList" style="display:flex; flex-direction:column; gap:8px; max-height:50vh; overflow-y:auto;"></div>
+      <button onclick="sinaPickChoose()" style="margin-top:12px; width:100%; padding:10px; background:var(--primary-color); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;"><i class="fa-solid fa-check"></i> Choisir ce dossier</button>
     </div>
   </div>
 
@@ -7729,6 +7758,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const autoT = document.getElementById('autoSyncLaunchToggle'); if (autoT) autoT.checked = isAutoSyncOn();
       const thT = document.getElementById('syncThemeToggle'); if (thT) thT.checked = sinaSyncFlag('theme');
       const rdT = document.getElementById('syncReaderToggle'); if (rdT) rdT.checked = sinaSyncFlag('reader');
+      sinaExportRefreshUI();
       openModal('dropboxSyncModal');
     }
 
@@ -8435,6 +8465,126 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       sinaSaveMap(SINA_SEEN_KEY, seen); sinaSaveMap(SINA_SENT_KEY, sent); sinaSaveMap(SINA_FILES_KEY, files);
     }
     /* ===== fin synchro par livre (v2) ===== */
+
+    /* ===== ENVOI DES LIVRES AJOUTÉS VERS UN DOSSIER DROPBOX =====
+       Chaque livre ajouté à la bibliothèque (fichier de l'appareil ou lien collé) est copié tel quel
+       (EPUB ou PDF d'origine) dans le dossier choisi, sauf s'il y a déjà un fichier du même nom. */
+    const SINA_EXP_ON = 'sinaread_dbx_export_on', SINA_EXP_FOLDER = 'sinaread_dbx_export_folder', SINA_EXP_SCOPE = 'sinaread_dbx_export_scope';
+    function sinaExpGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+    function sinaExpSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+    function sinaExpFolder() { const p = sinaExpGet(SINA_EXP_FOLDER, ''); return p === '' ? null : (p === '/' ? '' : p); } // null = pas choisi ; '' = racine
+    function sinaExportActive() { return sinaExpGet(SINA_EXP_ON, '0') === '1' && sinaExpFolder() !== null; }
+    function sinaExpNorm(name) {
+      return String(name || '').replace(/\.[^/.]+$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+    function sinaExpNote(text, ok) {
+      if (ok) { sinaSyncNote(text, 2600); return; }
+      try {
+        showDropboxSyncIndicator(text);
+        dropboxAutoSyncIndicator.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> ' + text;
+        hideDropboxSyncIndicator(3800);
+      } catch (e) { /* ignore */ }
+    }
+    function sinaExportRefreshUI() {
+      const t = document.getElementById('dbxExportToggle'); if (t) t.checked = sinaExpGet(SINA_EXP_ON, '0') === '1';
+      const f = sinaExpFolder(), l = document.getElementById('dbxExportFolderLabel');
+      if (l) l.textContent = f === null ? 'Aucun dossier choisi' : (f === '' ? 'Dropbox (racine)' : f);
+      const s = document.getElementById('dbxExportScope'); if (s) s.value = sinaExpGet(SINA_EXP_SCOPE, 'all');
+    }
+    function sinaExportSetOn(on) {
+      sinaExpSet(SINA_EXP_ON, on ? '1' : '0');
+      if (on && sinaExpFolder() === null) sinaOpenFolderPicker();
+    }
+    function sinaExportSetScope(v) { sinaExpSet(SINA_EXP_SCOPE, v === 'link' || v === 'device' ? v : 'all'); }
+
+    // --- Choix du dossier ---
+    let sinaPickPath = '';
+    function sinaOpenFolderPicker() {
+      const f = sinaExpFolder();
+      sinaPickPath = f || '';
+      openModal('dropboxFolderPickModal');
+      sinaPickLoad();
+    }
+    async function sinaPickLoad() {
+      const list = document.getElementById('dbxPickList'), label = document.getElementById('dbxPickPathLabel'), up = document.getElementById('dbxPickUpBtn');
+      if (!list) return;
+      if (label) label.textContent = sinaPickPath === '' ? 'Dropbox (racine)' : sinaPickPath;
+      if (up) up.style.display = sinaPickPath === '' ? 'none' : 'inline-block';
+      list.innerHTML = '<span class="empty-message">Chargement…</span>';
+      try {
+        const entries = (await sinaListDir(sinaPickPath)).filter((e) => e['.tag'] === 'folder').sort((a, b) => a.name.localeCompare(b.name));
+        list.innerHTML = '';
+        if (!entries.length) { list.innerHTML = '<span class="empty-message">Aucun sous-dossier ici.</span>'; return; }
+        entries.forEach((e) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex; align-items:center; gap:8px; padding:10px; background:rgba(0,0,0,0.02); border-radius:6px; cursor:pointer; font-weight:600;';
+          row.innerHTML = '<i class="fa-solid fa-folder" style="color:#ffa000;"></i>';
+          const nm = document.createElement('span'); nm.textContent = e.name; row.appendChild(nm);
+          row.onclick = () => { sinaPickPath = e.path_display || ((sinaPickPath || '') + '/' + e.name); sinaPickLoad(); };
+          list.appendChild(row);
+        });
+      } catch (e) {
+        if (e && e.message === 'AUTH_EXPIRED') { closeModal('dropboxFolderPickModal'); dropboxHandleAuthExpired(); return; }
+        list.innerHTML = '<span class="empty-message">Impossible de lire ce dossier Dropbox.</span>';
+      }
+    }
+    function sinaPickGoUp() {
+      const parts = sinaPickPath.split('/').filter(Boolean); parts.pop();
+      sinaPickPath = parts.length ? '/' + parts.join('/') : '';
+      sinaPickLoad();
+    }
+    function sinaPickChoose() {
+      sinaExpSet(SINA_EXP_FOLDER, sinaPickPath === '' ? '/' : sinaPickPath);
+      sinaExpSet(SINA_EXP_ON, '1');
+      window.__sinaExpNames = null;
+      closeModal('dropboxFolderPickModal');
+      sinaExportRefreshUI();
+    }
+
+    // --- Envoi d'un livre ---
+    async function sinaExpNames(folder) {
+      const c = window.__sinaExpNames;
+      if (c && c.folder === folder && Date.now() - c.at < 60000) return c.set;
+      const set = new Set();
+      (await sinaListDir(folder)).forEach((e) => { if (e['.tag'] === 'file') set.add(sinaExpNorm(e.name)); });
+      window.__sinaExpNames = { folder: folder, at: Date.now(), set: set };
+      return set;
+    }
+    async function sinaExportBook(file, origin) {
+      if (!file || !sinaExportActive()) return 'off';
+      const scope = sinaExpGet(SINA_EXP_SCOPE, 'all');
+      if (scope !== 'all' && scope !== origin) return 'skipped';
+      if (!dropboxToken) { sinaExpNote('Dropbox non connecté : livre non copié', false); return 'offline'; }
+      try {
+        const folder = sinaExpFolder();
+        const names = await sinaExpNames(folder);
+        const norm = sinaExpNorm(file.name);
+        if (names.has(norm)) { sinaExpNote('Déjà dans ton dossier Dropbox', true); return 'duplicate'; }
+        if (file.size > 140 * 1024 * 1024) { sinaExpNote('Livre trop gros pour être copié dans Dropbox', false); return 'toobig'; }
+        const safeName = String(file.name).replace(/[\\/:*?"<>|]/g, '_').trim();
+        const res = await fetch('https://content.dropboxapi.com/2/files/upload', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + dropboxToken,
+            'Content-Type': 'application/octet-stream',
+            'Dropbox-API-Arg': dropboxAsciiSafeJSON({ path: (folder || '') + '/' + safeName, mode: 'add', autorename: false, mute: true })
+          },
+          body: file
+        });
+        if (res.status === 401) throw new Error('AUTH_EXPIRED');
+        if (res.status === 409) { names.add(norm); sinaExpNote('Déjà dans ton dossier Dropbox', true); return 'duplicate'; }
+        if (!res.ok) throw new Error('Erreur Dropbox (' + res.status + ')');
+        names.add(norm);
+        sinaExpNote('Livre copié dans ton dossier Dropbox', true);
+        return 'sent';
+      } catch (e) {
+        if (e && e.message === 'AUTH_EXPIRED') { dropboxHandleAuthExpired(); return 'auth'; }
+        console.error('Copie du livre vers Dropbox', e);
+        sinaExpNote('Copie du livre vers Dropbox impossible', false);
+        return 'error';
+      }
+    }
+    /* ===== fin envoi des livres vers un dossier Dropbox ===== */
 
     // Mode de synchronisation : MANUEL par défaut (bouton « Synchroniser » sur l'accueil).
     // Réglable dans la fenêtre Dropbox : « Synchroniser automatiquement au lancement ».
@@ -9844,6 +9994,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // comportent exactement comme avant.
     function handleLocalBookFileImport(file, addDirectlyToLibrary, batch) {
       if (!file) return Promise.resolve('none');
+      const sinaOrigin = window.__sinaImportOrigin || 'device'; window.__sinaImportOrigin = null;
       return new Promise((resolveImport) => {
       const reader = new FileReader();
       const doImport = async function(event) {
@@ -9927,6 +10078,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
         libraryBooks.unshift(newBook);
         saveAppData();
+        if (addDirectlyToLibrary) { try { sinaExportBook(file, sinaOrigin); } catch (e) { /* ignore */ } }
 
         if (batch) {
           /* rafraîchissement fait une seule fois par l'appelant */
@@ -10584,6 +10736,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         if (kind === 'text') throw new Error("Ce lien ne renvoie pas un livre EPUB ou PDF.");
         const file = new File([got.blob], linkImportFileName(url, kind, title), { type: kind === 'pdf' ? 'application/pdf' : 'application/epub+zip' });
         closeModal('linkImportModal');
+        window.__sinaImportOrigin = 'link';
         handleLocalBookFileImport(file, !!addToLibrary);
         linkImportSetStatus('');
       } catch (e) {
