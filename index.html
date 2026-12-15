@@ -13919,7 +13919,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       S.flap.style.clipPath = curlPolyCss(r.flapOrig);
       S.flap.style.transform = `matrix(${r.matrix.map((v) => v.toFixed(5)).join(',')})`;
       const T = g.tint || computeCurlTint(g.base);
-      S.flapWrap.style.filter = `drop-shadow(${(-2 * ramp).toFixed(1)}px ${(3 * ramp).toFixed(1)}px ${(12 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.17 * T.amp * tail)})`;
+      S.flapWrap.style.filter = `drop-shadow(${(-1 * ramp).toFixed(1)}px ${(2 * ramp).toFixed(1)}px ${(10 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.11 * T.amp * tail)})`;
 
       const v = [r.nx, r.ny];
       // Reflet cylindrique le long du pli (sur le verso, dans le repère d'origine de la page).
@@ -13955,7 +13955,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       return {
         dark, lum,
         shadow: curlMix(base, black, dark ? 0.9 : 0.78),
-        hi: curlMix(base, white, dark ? 0.05 : 0.1),
+        hi: base,   // aucun reflet blanc : la feuille ne doit jamais être plus claire que la page
         back: base,
         ghost: dark ? 0.8 : 0.9,
         amp: dark ? 0.75 : 1
@@ -14164,7 +14164,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const beyond = curlClip(rect, r.nx, r.ny, Msx, Msy, 1);
       S.front.style.clipPath = curlPolyCss(front);
       S.shadowB.style.clipPath = curlPolyCss(beyond);
-      S.flapWrap.style.filter = `drop-shadow(${(-2 * ramp).toFixed(1)}px ${(3 * ramp).toFixed(1)}px ${(12 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.17 * T.amp * tail)})`;
+      S.flapWrap.style.filter = `drop-shadow(${(-1 * ramp).toFixed(1)}px ${(2 * ramp).toFixed(1)}px ${(10 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.11 * T.amp * tail)})`;
       S.shadowB.style.background = curlGradient([r.nx, r.ny], g.W, g.H, Msx, Msy, [
         [0, curlRgba(T.shadow, 0.20 * T.amp * ramp * tail)],
         [14, curlRgba(T.shadow, 0.10 * T.amp * ramp * tail)],
@@ -14198,14 +14198,6 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         ctx.transform(nx, -ny, ny, nx, 0, 0);
         ctx.drawImage(img || back, g.pl, 0, g.leafW, g.H);
         ctx.restore();
-        if (w > 0) {
-          ctx.globalCompositeOperation = 'source-atop';
-          const hiA = 0.22 * T.amp * ramp * Math.exp(-Math.pow((w - 0.38) / 0.22, 2));
-          const dkA = 0.30 * T.amp * ramp * Math.pow(w, 2.2);
-          ctx.fillStyle = curlRgba(T.hi, hiA); ctx.fillRect(lo, -BIG, wd, 2 * BIG);
-          ctx.fillStyle = curlRgba(T.shadow, dkA); ctx.fillRect(lo, -BIG, wd, 2 * BIG);
-          ctx.globalCompositeOperation = 'source-over';
-        }
         ctx.restore();
       };
       if (R < 1.5) {
@@ -14236,6 +14228,25 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // Partie à plat qui revient sur la page.
       const flatLen = L - Math.PI * R;
       if (flatLen > 0.5) strip(d0, d0 - flatLen, d0 + Math.PI * R, dmax, 0);
+      // Ombrage du rouleau : UN SEUL dégradé continu (et très léger) sur toute la courbure,
+      // au lieu d'un fond par lamelle. Plus de traits ni de faux plis ; la feuille garde
+      // exactement la couleur de la page, seule la courbure est légèrement assombrie.
+      if (ramp > 0) {
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.transform(nx, ny, -ny, nx, 0, 0);
+        ctx.globalCompositeOperation = 'source-atop';
+        const gr = ctx.createLinearGradient(d0, 0, d0 + R, 0);
+        const N = 20;
+        for (let i = 0; i <= N; i++) {
+          const u = i / N;
+          const w = Math.asin(Math.min(1, u)) / (Math.PI / 2);
+          gr.addColorStop(u, curlRgba(T.shadow, 0.17 * T.amp * ramp * Math.pow(w, 2.4)));
+        }
+        ctx.fillStyle = gr;
+        ctx.fillRect(d0, -BIG, R, 2 * BIG);
+        ctx.restore();
+      }
     }
 
     function renderPageLeaf(direction, p) {
