@@ -2786,6 +2786,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
        déjà en JS entre le mode "au repos" (titre / page actuelle seule) et
        le mode "révélé" (pages restantes dans le chapitre / page actuelle
        sur total) — voir updateHud(). */
+    /* Défilement vertical : le texte défile sous le bandeau, donc le titre /
+       « pages restantes » (haut) et le numéro de page (bas) se superposent au
+       texte et sont illisibles. On les masque dans ce mode (boutons conservés). */
+    #reader-view.reader-vertical .hud-top-text,
+    #reader-view.reader-vertical .hud-bottom-text {
+      visibility: hidden !important;
+    }
     .hud-top-text {
       flex: 1;
       text-align: center;
@@ -3170,7 +3177,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
     #pageFlipOverlay .cv-flap { transform-origin: 0 0; will-change: transform, clip-path; }
     #pageFlipOverlay .cv-front { will-change: clip-path; }
-    #pageFlipOverlay .cv-flapclip { opacity: 0.42; }
+    #pageFlipOverlay .cv-flapclip { opacity: 0.28; }
     #pageFlipOverlay .pf-leaf {
       position: absolute;
       top: 0;
@@ -6989,6 +6996,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Vrai seulement quand epub.js a FINI de calculer toutes les pages du livre (avant, la liste est partielle : total faux, page « 1 »).
     let locationsReady = false;
     let sessionStartCfi = null;
+    // Dernière position affichée pendant la session : sert à savoir si la page a vraiment changé.
+    let sessionLastCfi = null;
     let currentTocFlat = [];
     let currentAnnotationMode = 'highlight';
     // Couleur mémorisée indépendamment pour chaque type d'annotation, afin que
@@ -12988,6 +12997,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       locationSpineMap = [];
       locationsReady = false;
       sessionStartCfi = null;
+      sessionLastCfi = null;
+      try { syncVerticalHudClass(); } catch (e) {}
       window.__sinaLastLoc = null;
       currentTocFlat = [];
 
@@ -13098,6 +13109,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
               sessionStartCfi = location.start.cfi;
               sessionStartPageCaptured = true;
             }
+            sessionLastCfi = location.start.cfi;
             currentSessionEndPage = getGlobalPageNumber(location.end?.cfi, location.end?.displayed?.page || location.end?.index || pageNow);
 
             // Mémorisée en mémoire à chaque changement de page ; effectivement
@@ -13213,7 +13225,14 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       menu.classList.toggle('open');
     }
 
+    function syncVerticalHudClass() {
+      const rv = document.getElementById('reader-view');
+      const sel = document.getElementById('settingSpreadMode');
+      if (rv && sel) rv.classList.toggle('reader-vertical', sel.value === 'vertical');
+    }
+
     function updateHud(location) {
+      try { syncVerticalHudClass(); } catch (e) {}
       const bottomText = document.getElementById('hudBottomText');
       const topText = document.getElementById('hudTopText');
       if (!bottomText || !topText || !currentBookInstance || !currentBookInstance.locations) return;
@@ -13472,6 +13491,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       S.flap = mk('cv-flap', S.flapWrap);           // partie décollée (verso, reflétée)
       S.clip2 = mk('cv-clip cv-flapclip', S.flap);
       S.flapShade = mk('cv-flapshade', S.flap);
+      // Verso enroulé en cylindre, dessiné en canvas (voir renderPageLeafCyl).
+      S.flapCanvas = document.createElement('canvas');
+      S.flapCanvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:none;';
+      S.flapWrap.appendChild(S.flapCanvas);
+      S.backCanvas = null; S.useCyl = false;
       S.frame = null; S.frame2 = null; S.pendingFrame = null; S.frameSig = null; S.frameKey = null;
       return true;
     }
@@ -13667,12 +13691,13 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const pr = pl + leafW;
       const base = getCurlBaseColor();
       const cf = (pageDragState && pageDragState.active && pageDragState.cornerFrac != null) ? pageDragState.cornerFrac : 1;
-      S.geom = { W, H, leafW, pl, pr, next, spread, base, cornerTop: cf < 0.5 };
+      const tint = computeCurlTint(base);
+      S.geom = { W, H, leafW, pl, pr, next, spread, base, tint, cornerTop: cf < 0.5,
+                 Rmax: Math.max(22, Math.min(46, leafW * 0.1)) };
       S.overlay.style.perspective = 'none';
       S.front.style.background = `rgb(${base.r},${base.g},${base.b})`;
-      // verso : papier un peu plus clair que le recto
-      const lift = (c) => Math.round(c + (255 - c) * 0.55);
-      S.flap.style.background = `rgb(${lift(base.r)},${lift(base.g)},${lift(base.b)})`;
+      // verso : papier de la couleur de la page (légèrement éclairci), jamais un blanc fixe
+      S.flap.style.background = curlRgb(tint.back);
 
       const src = getLeafSourceFrame();
       const frames = [S.frame, S.frame2].filter(Boolean);
@@ -13704,6 +13729,23 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         S.dirty = true;
       }
       S.canCurl = placed;
+      // Verso en cylindre : fond de papier + reflet du texte (inversé, estompé).
+      S.useCyl = false;
+      try {
+        const srcF = getLeafSourceFrame();
+        if (placed && srcF && srcF.contentDocument && S.flapCanvas) {
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          S.flapCanvas.width = Math.max(1, Math.round(W * dpr));
+          S.flapCanvas.height = Math.max(1, Math.round(H * dpr));
+          S.flapCanvas.style.width = W + 'px';
+          S.flapCanvas.style.height = H + 'px';
+          S.flapCanvas.__dpr = dpr;
+          S.backCanvas = buildLeafBackCanvas(S.geom, srcF, ovR);
+          S.useCyl = !!S.backCanvas;
+        }
+      } catch (e) { S.useCyl = false; }
+      if (S.flap) S.flap.style.display = S.useCyl ? 'none' : '';
+      if (S.flapCanvas) S.flapCanvas.style.display = S.useCyl ? 'block' : 'none';
       // Le style a pu changer depuis la dernière copie : on la remettra à jour après.
       try {
         if (src && src.contentDocument && computeLeafSignature(src, src.contentDocument) !== S.frameSig) S.dirty = true;
@@ -13780,7 +13822,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Dessine la page pour une progression p (0 = à plat, 1 = tournée) :
     // la page se décolle depuis un coin, son verso apparaît (texte en miroir,
     // en transparence), avec reflet sur le pli et ombres douces.
-    function renderPageLeaf(direction, p) {
+    function renderPageLeafFlat(direction, p) {
       const S = pageLeaf;
       const g = S.geom;
       if (!g || !S.front || !S.flap) return;
@@ -13793,24 +13835,229 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       S.shadowB.style.clipPath = curlPolyCss(r.flapOrig);
       S.flap.style.clipPath = curlPolyCss(r.flapOrig);
       S.flap.style.transform = `matrix(${r.matrix.map((v) => v.toFixed(5)).join(',')})`;
-      S.flapWrap.style.filter = `drop-shadow(${(-3 * ramp).toFixed(1)}px ${(4 * ramp).toFixed(1)}px ${(9 * ramp).toFixed(1)}px rgba(0,0,0,${(0.34 * tail).toFixed(3)}))`;
+      const T = g.tint || computeCurlTint(g.base);
+      S.flapWrap.style.filter = `drop-shadow(${(-2 * ramp).toFixed(1)}px ${(3 * ramp).toFixed(1)}px ${(12 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.17 * T.amp * tail)})`;
 
       const v = [r.nx, r.ny];
       // Reflet cylindrique le long du pli (sur le verso, dans le repère d'origine de la page).
       S.flapShade.style.background = curlGradient(v, g.W, g.H, r.Mx, r.My, [
-        [0, `rgba(0,0,0,${(0.30 * ramp).toFixed(3)})`],
-        [9, `rgba(255,255,255,${(0.50 * ramp).toFixed(3)})`],
-        [26, `rgba(0,0,0,${(0.10 * ramp).toFixed(3)})`],
-        [70, 'rgba(0,0,0,0)']
+        [0, curlRgba(T.shadow, 0.20 * T.amp * ramp)],
+        [7, curlRgba(T.hi, 0.42 * T.amp * ramp)],
+        [22, curlRgba(T.shadow, 0.10 * T.amp * ramp)],
+        [50, curlRgba(T.hi, 0.08 * T.amp * ramp)],
+        [100, curlRgba(T.shadow, 0)]
       ]);
       // Ombre portée du pli sur la page révélée en dessous.
       S.shadowB.style.background = curlGradient(v, g.W, g.H, r.Mx, r.My, [
-        [0, `rgba(0,0,0,${(0.36 * ramp * tail).toFixed(3)})`],
-        [16, `rgba(0,0,0,${(0.17 * ramp * tail).toFixed(3)})`],
-        [56, 'rgba(0,0,0,0)']
+        [0, curlRgba(T.shadow, 0.17 * T.amp * ramp * tail)],
+        [16, curlRgba(T.shadow, 0.08 * T.amp * ramp * tail)],
+        [64, curlRgba(T.shadow, 0)]
       ]);
     }
 
+
+    // ===== Pli en cylindre (comme Apple Livres) =====
+    function curlMix(a, b, t) {
+      return { r: Math.round(a.r + (b.r - a.r) * t), g: Math.round(a.g + (b.g - a.g) * t), b: Math.round(a.b + (b.b - a.b) * t) };
+    }
+    function curlRgb(c) { return `rgb(${c.r},${c.g},${c.b})`; }
+    function curlRgba(c, a) { return `rgba(${c.r},${c.g},${c.b},${Math.max(0, a).toFixed(3)})`; }
+    // Toutes les couleurs de l'effet (ombre, reflet, verso) sont dérivées de la
+    // couleur de page choisie : page crème => ombres brunâtres, page sombre =>
+    // ombres plus discrètes et reflets non blancs.
+    function computeCurlTint(base) {
+      const lum = (0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b) / 255;
+      const dark = lum < 0.42;
+      const black = { r: 0, g: 0, b: 0 }, white = { r: 255, g: 255, b: 255 };
+      return {
+        dark, lum,
+        shadow: curlMix(base, black, dark ? 0.9 : 0.78),
+        hi: curlMix(base, white, dark ? 0.2 : 0.7),
+        back: curlMix(base, white, dark ? 0.06 : 0.3),
+        ghost: dark ? 0.24 : 0.3,
+        amp: dark ? 0.75 : 1
+      };
+    }
+
+    // Peint, dans un canvas de la taille de la page, le verso du papier : la
+    // couleur de la page + le texte de la page (inversé par le pli), très pâle.
+    function buildLeafBackCanvas(g, src, ovR) {
+      const idoc = src.contentDocument;
+      if (!idoc || !idoc.body) return null;
+      const win = idoc.defaultView;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(g.leafW * dpr));
+      cv.height = Math.max(1, Math.round(g.H * dpr));
+      const c = cv.getContext('2d');
+      if (!c) return null;
+      c.scale(dpr, dpr);
+      c.fillStyle = curlRgb(g.tint.back);
+      c.fillRect(0, 0, g.leafW, g.H);
+      c.globalAlpha = g.tint.ghost;
+      c.textBaseline = 'alphabetic';
+
+      const r = src.getBoundingClientRect();
+      const ox = r.left - ovR.left - g.pl, oy = r.top - ovR.top;   // iframe -> canvas
+      const walker = idoc.createTreeWalker(idoc.body, NodeFilter.SHOW_TEXT);
+      const range = idoc.createRange();
+      const cache = new Map();
+      let n, words = 0;
+      const t0 = performance.now();
+      while ((n = walker.nextNode()) && words < 5000 && performance.now() - t0 < 140) {
+        const txt = n.nodeValue;
+        if (!txt || !/\S/.test(txt)) continue;
+        const el = n.parentElement;
+        if (!el) continue;
+        range.selectNodeContents(n);
+        const nb = range.getBoundingClientRect();
+        if (nb.right + ox < 0 || nb.left + ox > g.leafW || nb.bottom + oy < 0 || nb.top + oy > g.H) continue;
+        let cs = cache.get(el);
+        if (!cs) {
+          const st = win.getComputedStyle(el);
+          cs = {
+            ok: st.display !== 'none' && st.visibility !== 'hidden',
+            font: `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`,
+            color: st.color
+          };
+          cache.set(el, cs);
+        }
+        if (!cs.ok) continue;
+        c.font = cs.font;
+        c.fillStyle = cs.color;
+        const re = /\S+/g;
+        let m;
+        while ((m = re.exec(txt))) {
+          range.setStart(n, m.index);
+          range.setEnd(n, m.index + m[0].length);
+          const q = range.getBoundingClientRect();
+          if (!q.width) continue;
+          const x = q.left + ox, y = q.top + oy;
+          if (x > g.leafW || x + q.width < 0 || y > g.H || y + q.height < 0) continue;
+          c.fillText(m[0], x, y + q.height * 0.8, q.width);
+          words++;
+        }
+      }
+      // Titre en haut et numéro de page en bas, eux aussi visibles par transparence.
+      ['hudTopText', 'hudBottomText'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || !el.textContent) return;
+        const st = getComputedStyle(el);
+        if (st.visibility === 'hidden' || st.display === 'none') return;
+        const rg = document.createRange();
+        rg.selectNodeContents(el);
+        const q = rg.getBoundingClientRect();
+        if (!q.width) return;
+        c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        c.fillStyle = st.color;
+        c.fillText(el.textContent, q.left - ovR.left - g.pl, q.top - ovR.top + q.height * 0.8, q.width);
+      });
+      return cv;
+    }
+
+    // Géométrie du pli avec un rayon de rouleau R : la page s'enroule autour
+    // d'un cylindre qui grossit à mesure qu'on tire (R = 0 : simple pli droit).
+    function curlCylGeometry(g, p) {
+      const b = curlGeometry(g, p);
+      const nx = b.nx, ny = b.ny;
+      const dmax = b.Cx * nx + b.Cy * ny;      // extrémité de la page, le long de la normale
+      const m = b.Mx * nx + b.My * ny;         // ligne de pli « droite »
+      const half = Math.max(0, dmax - m);
+      const R = Math.min(g.Rmax, 2 * half / Math.PI);
+      const d0 = m - Math.PI * R / 2;          // début de l'enroulement (là où la page quitte le plat)
+      return { nx, ny, R, d0, dmax, M0x: b.Mx - nx * Math.PI * R / 2, M0y: b.My - ny * Math.PI * R / 2 };
+    }
+
+    function renderPageLeafCyl(direction, p) {
+      const S = pageLeaf, g = S.geom;
+      p = Math.max(0, Math.min(1, p));
+      const r = curlCylGeometry(g, p);
+      const T = g.tint;
+      const ramp = Math.min(1, p * 10);
+      const tail = p > 0.9 ? Math.max(0, (1 - p) / 0.1) : 1;
+      const rect = [[g.pl, 0], [g.pr, 0], [g.pr, g.H], [g.pl, g.H]];
+      const front = curlClip(rect, r.nx, r.ny, r.M0x, r.M0y, -1);
+      const Msx = r.M0x + r.nx * r.R, Msy = r.M0y + r.ny * r.R;       // silhouette du rouleau
+      const beyond = curlClip(rect, r.nx, r.ny, Msx, Msy, 1);
+      S.front.style.clipPath = curlPolyCss(front);
+      S.shadowB.style.clipPath = curlPolyCss(beyond);
+      S.flapWrap.style.filter = `drop-shadow(${(-2 * ramp).toFixed(1)}px ${(3 * ramp).toFixed(1)}px ${(12 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.17 * T.amp * tail)})`;
+      S.shadowB.style.background = curlGradient([r.nx, r.ny], g.W, g.H, Msx, Msy, [
+        [0, curlRgba(T.shadow, 0.20 * T.amp * ramp * tail)],
+        [14, curlRgba(T.shadow, 0.10 * T.amp * ramp * tail)],
+        [70, curlRgba(T.shadow, 0)]
+      ]);
+      drawCylFlap(S, g, r, ramp);
+    }
+
+    function drawCylFlap(S, g, r, ramp) {
+      const cv = S.flapCanvas, back = S.backCanvas;
+      const ctx = cv.getContext('2d');
+      const dpr = cv.__dpr || 1;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      const { nx, ny, R, d0, dmax } = r;
+      const L = dmax - d0;
+      if (L < 1) return;
+      const T = g.tint;
+      const BIG = 4000;
+      // Une bande : la tranche source [aS0,aS1] (le long de la normale) est
+      // dessinée sur [aD0,aD1], avec un éclairage (w : 0 = à plat, 1 = bord du rouleau).
+      const strip = (aD0, aD1, aS0, aS1, w) => {
+        const k = (aD1 - aD0) / (aS1 - aS0);
+        const lo = Math.min(aD0, aD1) - 0.35, wd = Math.abs(aD1 - aD0) + 0.7;
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.transform(nx, ny, -ny, nx, 0, 0);
+        ctx.beginPath(); ctx.rect(lo, -BIG, wd, 2 * BIG); ctx.clip();
+        ctx.save();
+        ctx.transform(k, 0, 0, 1, aD0 - k * aS0, 0);
+        ctx.transform(nx, -ny, ny, nx, 0, 0);
+        ctx.drawImage(back, g.pl, 0, g.leafW, g.H);
+        ctx.restore();
+        if (w > 0) {
+          ctx.globalCompositeOperation = 'source-atop';
+          const hiA = 0.40 * T.amp * ramp * Math.exp(-Math.pow((w - 0.38) / 0.22, 2));
+          const dkA = 0.30 * T.amp * ramp * Math.pow(w, 2.2);
+          ctx.fillStyle = curlRgba(T.hi, hiA); ctx.fillRect(lo, -BIG, wd, 2 * BIG);
+          ctx.fillStyle = curlRgba(T.shadow, dkA); ctx.fillRect(lo, -BIG, wd, 2 * BIG);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        ctx.restore();
+      };
+      if (R < 1.5) {
+        // Début du geste : simple pli droit.
+        strip(d0, d0 - L, d0, dmax, 0);
+        return;
+      }
+      // Partie qui enroule le cylindre (texte de plus en plus comprimé vers le bord).
+      const STEPS = 48;
+      let prevA = d0 + R;                   // bord extérieur du rouleau
+      for (let i = 1; i <= STEPS; i++) {
+        const th0 = Math.PI / 2 + (Math.PI / 2) * (i - 1) / STEPS;
+        const th1 = Math.PI / 2 + (Math.PI / 2) * i / STEPS;
+        const a0 = d0 + R * Math.sin(th0), a1 = d0 + R * Math.sin(th1);
+        const wMid = (Math.PI - (th0 + th1) / 2) / (Math.PI / 2);
+        strip(a0, a1, d0 + R * th0, d0 + R * th1, wMid);
+      }
+      // Partie à plat qui revient sur la page.
+      const flatLen = L - Math.PI * R;
+      if (flatLen > 0.5) strip(d0, d0 - flatLen, d0 + Math.PI * R, dmax, 0);
+    }
+
+    function renderPageLeaf(direction, p) {
+      const S = pageLeaf;
+      if (S.useCyl && S.flapCanvas && S.backCanvas && S.geom) {
+        try { renderPageLeafCyl(direction, p); return; }
+        catch (e) {
+          // Secours : on revient au pli droit si le canvas pose problème.
+          S.useCyl = false;
+          if (S.flap) S.flap.style.display = '';
+          if (S.flapCanvas) S.flapCanvas.style.display = 'none';
+        }
+      }
+      renderPageLeafFlat(direction, p);
+    }
 
     // Dessine la feuille pour une progression p (0 = à plat, 1 = tournée).
 
@@ -13820,9 +14067,30 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function setPageFlipVisual(direction, progress, instant) {
       curlAnimToken++; // toute animation de fin de tiré précédente doit s'arrêter : le doigt reprend la main
       const p = Math.max(0, Math.min(1, progress));
-      if (p <= 0) { resetPageFlipVisual(); return; }
+      if (p <= 0) { curlRestoreUnderneath(); resetPageFlipVisual(); return; }
       if (!beginPageLeaf(direction, false)) return;
       renderPageLeaf(direction, p);
+      // La feuille (copie de la page actuelle) est en place : on tourne la vraie
+      // page dessous, pour qu'on voie déjà le texte de la page suivante.
+      curlTurnUnderneath(direction);
+    }
+
+    // Tourne la vraie page une seule fois pendant un tiré, et la remet si le geste est annulé.
+    function curlTurnUnderneath(direction) {
+      if (!pageDragState.active || pageDragState.turned || !renditionInstance) return;
+      try {
+        const loc = renditionInstance.currentLocation();
+        pageDragState.savedCfi = (loc && loc.start && loc.start.cfi) || null;
+      } catch (e) { pageDragState.savedCfi = null; }
+      pageDragState.turned = true;
+      try { if (direction === 'next') renditionInstance.next(); else renditionInstance.prev(); } catch (e) {}
+    }
+    function curlRestoreUnderneath() {
+      if (!pageDragState.turned) return;
+      pageDragState.turned = false;
+      const cfi = pageDragState.savedCfi;
+      pageDragState.savedCfi = null;
+      if (cfi && renditionInstance) { try { renditionInstance.display(cfi); } catch (e) {} }
     }
 
     function resetPageFlipVisual() {
@@ -15131,6 +15399,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       pageDragState.corner = (pageDragState.cornerFrac < 0.5) ? 'top' : 'bottom';
       pageDragState.direction = direction;
       pageDragState.progress = 0;
+      pageDragState.turned = false;
+      pageDragState.savedCfi = null;
     }
 
     function movePageDrag(clientX, clientY) {
@@ -15177,7 +15447,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (!wasMoved || progress <= 0) {
         if (isFade) resetPageFadeVisual();
         else if (isSlide) resetPageSlideVisual();
-        else resetPageFlipVisual();
+        else { curlRestoreUnderneath(); resetPageFlipVisual(); }
         return;
       }
 
@@ -15226,13 +15496,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (dragAnimMode === 'curl') {
         const cornerC = (pageDragState.cornerFrac != null) ? pageDragState.cornerFrac : 1;
         if (progress >= PAGE_DRAG_TURN_THRESHOLD) {
-          // On termine le geste : la page réelle change sous la feuille qui finit de se tourner.
-          if (renditionInstance) {
+          // On termine le geste : la page réelle a déjà changé sous la feuille (voir
+          // curlTurnUnderneath) ; sinon (copie indisponible) on la change maintenant.
+          if (renditionInstance && !pageDragState.turned) {
             if (direction === 'next') { renditionInstance.next(); } else { renditionInstance.prev(); }
           }
+          pageDragState.turned = false; pageDragState.savedCfi = null;
           animatePageCurlBetween(direction, cornerC, progress, 1, 300, resetPageFlipVisual);
         } else {
-          // Pas assez tiré : la page se repose à plat.
+          // Pas assez tiré : la page se repose à plat (et la vraie page revient).
+          curlRestoreUnderneath();
           animatePageCurlBetween(direction, cornerC, progress, 0, 240, resetPageFlipVisual);
         }
         return;
@@ -18065,12 +18338,25 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const todayStr = new Date().toISOString().split('T')[0];
         if (!currentOpenedBook.readingHistory) currentOpenedBook.readingHistory = [];
 
-        currentOpenedBook.readingHistory.push({
-          dateKey: todayStr,
-          time: currentSessionStartTime || "",
-          startPage: currentSessionStartPage,
-          endPage: currentSessionEndPage
-        });
+        // Une simple ouverture du livre (appui accidentel, coup d'œil) ne doit
+        // pas créer d'entrée dans le calendrier : il faut un vrai changement de
+        // page pendant la session (ex. page 1 → 7). Si la position n'a pas pu
+        // être suivie (ex. visionneuse PDF), on garde l'ancien comportement.
+        let sessionPageChanged = true;
+        if (sessionStartCfi && sessionLastCfi) {
+          const a = getGlobalPageNumber(sessionStartCfi, null);
+          const b = getGlobalPageNumber(sessionLastCfi, null);
+          sessionPageChanged = (a !== null && b !== null) ? (a !== b) : (sessionStartCfi !== sessionLastCfi);
+        }
+        if (sessionPageChanged) {
+          currentOpenedBook.readingHistory.push({
+            dateKey: todayStr,
+            time: currentSessionStartTime || "",
+            endTime: `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`,
+            startPage: currentSessionStartPage,
+            endPage: currentSessionEndPage
+          });
+        }
 
         if (sessionStartTimestamp) {
           const elapsedSeconds = Math.round((Date.now() - sessionStartTimestamp) / 1000);
@@ -18617,6 +18903,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // donne bien l'effet "feuille" centrée, sans coller aux bords de l'écran.
       applyViewerContainerMargins();
 
+      try { syncVerticalHudClass(); } catch (e) {}
       const spreadMode = document.getElementById('settingSpreadMode').value;
       const pageLayout = document.getElementById('settingPageLayout').value;
       // On ne recrée la rendition epub.js (ce qui revient à rouvrir le livre
@@ -18664,6 +18951,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
               sessionStartCfi = location.start.cfi;
               sessionStartPageCaptured = true;
             }
+            sessionLastCfi = location.start.cfi;
             currentSessionEndPage = getGlobalPageNumber(location.end?.cfi, location.end?.displayed?.page || location.end?.index || pageNow);
 
             sinaNotePosition(currentOpenedBook, location.start.cfi);
@@ -22977,7 +23265,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       }
       dates.forEach(dk => {
         const rows = byDate.get(dk).map(item => {
-          const time = item.entry.time ? `Ouvert à ${item.entry.time}` : '';
+          const time = item.entry.time ? `Ouvert à ${item.entry.time}${item.entry.endTime ? ` · Fermé à ${item.entry.endTime}` : ''}` : '';
           const pages = (item.entry.startPage && item.entry.endPage) ? `Pages ${item.entry.startPage} → ${item.entry.endPage}` : '';
           return `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
@@ -23036,7 +23324,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           const MAX_PREVIEW = 3;
           const hiddenCount = Math.max(0, group.sessions.length - MAX_PREVIEW);
           const sessionsHtml = group.sessions.slice(0, MAX_PREVIEW).map(item => {
-            let timeInfo = item.entry.time ? `Ouvert à ${item.entry.time}` : '';
+            let timeInfo = item.entry.time ? `Ouvert à ${item.entry.time}${item.entry.endTime ? ` · Fermé à ${item.entry.endTime}` : ''}` : '';
             let pagesInfo = (item.entry.startPage && item.entry.endPage) ? `De la page ${item.entry.startPage} à la page ${item.entry.endPage}` : '';
             return `
               <div style="display:flex; align-items:center; justify-content:space-between; gap: 10px;">
