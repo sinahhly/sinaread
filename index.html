@@ -13557,7 +13557,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     function computeLeafSignature(iframeEl, idoc) {
       const de = idoc.documentElement, b = idoc.body;
       let styleLen = 0;
-      idoc.querySelectorAll('style').forEach((s) => { styleLen += (s.textContent || '').length; });
+      idoc.querySelectorAll('style').forEach((s) => {
+        styleLen += (s.textContent || '').length;
+        try { if (s.sheet) { const rs = s.sheet.cssRules; styleLen += rs.length * 7; for (let k = Math.max(0, rs.length - 6); k < rs.length; k++) styleLen += rs[k].cssText.length; } } catch (e) {}
+      });
+      try { styleLen += (idoc.adoptedStyleSheets ? idoc.adoptedStyleSheets.length : 0) * 1000; } catch (e) {}
       return [
         computeLeafKey(idoc), de.getAttribute('style') || '', b.getAttribute('style') || '',
         b.className || '', styleLen, idoc.querySelectorAll('link[rel~="stylesheet"]').length,
@@ -13570,6 +13574,29 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     async function buildLeafHtml(idoc) {
       const clone = idoc.documentElement.cloneNode(true);
       clone.querySelectorAll('script').forEach((n) => n.remove());
+      // Les règles ajoutées par programme (insertRule : thème, taille de police,
+      // espacement des paragraphes… posés par epub.js) n'apparaissent PAS dans le texte
+      // d'une balise <style> : sans cette étape la copie de la page n'avait pas la même
+      // mise en page que la vraie page (interlignes, espaces entre paragraphes), donc le
+      // texte « changeait » au début du tourné.
+      try {
+        const oS = Array.from(idoc.querySelectorAll('style'));
+        const cS = Array.from(clone.querySelectorAll('style'));
+        oS.forEach((os, i) => {
+          const cs = cS[i];
+          if (!cs || !os.sheet) return;
+          try {
+            const css = Array.from(os.sheet.cssRules).map((r) => r.cssText).join('\n');
+            if (css) cs.textContent = css;
+          } catch (e) { /* feuille inaccessible */ }
+        });
+        const adopted = idoc.adoptedStyleSheets ? Array.from(idoc.adoptedStyleSheets) : [];
+        if (adopted.length) {
+          const st = idoc.createElement('style');
+          st.textContent = adopted.map((sh) => Array.from(sh.cssRules).map((r) => r.cssText).join('\n')).join('\n');
+          (clone.querySelector('head') || clone).appendChild(st);
+        }
+      } catch (e) { /* ignore */ }
       const origLinks = Array.from(idoc.querySelectorAll('link[rel~="stylesheet"]'));
       const cloneLinks = Array.from(clone.querySelectorAll('link[rel~="stylesheet"]'));
       await Promise.all(cloneLinks.map(async (cl, i) => {
