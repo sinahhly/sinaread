@@ -5586,6 +5586,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         <h3>Explorer Dropbox</h3>
         <button class="icon-btn" style="color:var(--text-color);" onclick="closeModal('dropboxBrowserModal')"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <div class="dbx-search"><i class="fa-solid fa-magnifying-glass"></i><input id="dbxSearchInput" type="search" placeholder="Rechercher un livre dans tout Dropbox…" oninput="dropboxSearchInput(this.value)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div id="dropboxBreadcrumb" style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:0.8rem; opacity:0.85;">
         <button class="icon-btn" id="dropboxUpBtn" style="color:var(--text-color); font-size:1rem; display:none;" onclick="dropboxGoUp()"><i class="fa-solid fa-arrow-up"></i></button>
         <span id="dropboxCurrentPathLabel">Racine</span>
@@ -25212,6 +25213,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
   .anim-opt { display: flex; align-items: center; gap: 12px; width: 100%; margin: 6px 0; padding: 13px 14px; border: 2px solid transparent; cursor: pointer; text-align: left; border-radius: 14px; font-size: .88rem; color: var(--text-color); background: color-mix(in srgb, var(--text-color) 8%, transparent); }
   .anim-opt.on { border-color: var(--primary-color, #4a90e2); font-weight: 600; }
   .anim-opt small { display: block; font-weight: 400; opacity: .65; margin-top: 2px; line-height: 1.3; }
+
+  /* Explorateur Dropbox en pleine page */
+  #dropboxBrowserModal { align-items: stretch; justify-content: stretch; background: var(--card-bg); }
+  #dropboxBrowserModal .modal-content { max-width: none !important; width: 100% !important; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  #dropboxBrowserModal .modal-content > * { width: 100%; max-width: 900px; margin-left: auto; margin-right: auto; box-sizing: border-box; flex: 0 0 auto; }
+  #dropboxBrowserModal #dropboxFileList { flex: 1 1 auto; min-height: 0; max-height: none !important; overflow-y: auto; }
+  .dbx-search { display: flex; align-items: center; gap: 10px; margin: 0 auto 12px; padding: 0 14px; border-radius: 14px; background: color-mix(in srgb, var(--text-color) 8%, transparent); }
+  .dbx-search i { opacity: .55; }
+  .dbx-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--text-color); font-size: 1rem; padding: 13px 0; }
+  .dbx-more { margin: 8px auto 4px; padding: 10px 16px; border: none; border-radius: 12px; cursor: pointer; color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
 </style>
 <script id="sinaPatchJs">
 /* ===== SinaRead — correctifs : couvertures permanentes, étagères, menus regroupés ===== */
@@ -25611,6 +25622,73 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     animSheetRefresh();
   };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAnimSheet(); });
+
+  /* ---------------------------------------------------------------
+     8. EXPLORER DROPBOX : pleine page + recherche dans tout Dropbox
+     --------------------------------------------------------------- */
+  var dbxSeq = 0, dbxTimer = null;
+  function dbxFolderOf(p) { var i = String(p).lastIndexOf('/'); return i > 0 ? p.slice(0, i) : '/'; }
+  function dbxRender(list, entries, session) {
+    var obs = ('IntersectionObserver' in window) ? new IntersectionObserver(function (items) {
+      items.forEach(function (it) {
+        if (it.isIntersecting && it.target._enqueueCover) { var fn = it.target._enqueueCover; it.target._enqueueCover = null; obs.unobserve(it.target); fn(); }
+      });
+    }, { root: list, rootMargin: '120px' }) : null;
+    entries.forEach(function (e) {
+      var row = dropboxBuildFileRow(e, session, obs), info = row.querySelector('.dbx-info');
+      if (info) {
+        var f = document.createElement('span');
+        f.style.cssText = 'font-size:.72rem;opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        f.textContent = dbxFolderOf(e.path_display || e.path_lower);
+        info.appendChild(f);
+      }
+      list.appendChild(row);
+    });
+  }
+  window.dropboxSearchInput = function (v) {
+    clearTimeout(dbxTimer);
+    dbxTimer = setTimeout(function () { dropboxRunSearch(v); }, 400);
+  };
+  window.dropboxRunSearch = async function (q, cursor) {
+    q = String(q || '').trim();
+    var list = document.getElementById('dropboxFileList'); if (!list) return;
+    if (!q) { openDropboxBrowser(dropboxCurrentPath); return; }
+    if (q.length < 2) return;
+    var my = ++dbxSeq, session = dropboxBrowseSession;
+    if (!cursor) {
+      session = ++dropboxBrowseSession; dropboxCoverQueue.length = 0;
+      list.innerHTML = '<span class="empty-message">Recherche…</span>';
+      var lbl = document.getElementById('dropboxCurrentPathLabel'); if (lbl) lbl.textContent = 'Recherche dans tout Dropbox';
+      var up = document.getElementById('dropboxUpBtn'); if (up) up.style.display = 'none';
+    }
+    try {
+      var data = cursor ? await dropboxApiCall('files/search/continue_v2', { cursor: cursor })
+        : await dropboxApiCall('files/search_v2', { query: q, options: { path: '', max_results: 100, file_extensions: ['epub', 'pdf'], filename_only: true } });
+      if (my !== dbxSeq) return;
+      if (!cursor) list.innerHTML = '';
+      var more = list.querySelector('.dbx-more'); if (more) more.remove();
+      var entries = (data.matches || []).map(function (m) { return m.metadata && m.metadata.metadata; })
+        .filter(function (e) { return e && e['.tag'] === 'file' && /\.(epub|pdf)$/i.test(e.name); });
+      dbxRender(list, entries, session);
+      if (!list.children.length) list.innerHTML = '<span class="empty-message">Aucun livre trouvé pour « ' + sinaEsc(q) + ' ».</span>';
+      if (data.has_more && data.cursor) {
+        var btn = document.createElement('button'); btn.className = 'dbx-more'; btn.textContent = 'Afficher plus de résultats';
+        btn.onclick = function () { dropboxRunSearch(q, data.cursor); };
+        list.appendChild(btn);
+      }
+      dropboxRenderSelectBar();
+    } catch (e) {
+      if (my !== dbxSeq) return;
+      if (e && e.message === 'AUTH_EXPIRED') { closeModal('dropboxBrowserModal'); dropboxHandleAuthExpired(); return; }
+      list.innerHTML = '<span class="empty-message">Erreur pendant la recherche.<br><small style="opacity:.7;">' + sinaEsc(e && e.message || '') + '</small></span>';
+    }
+  };
+  var _odb = window.openDropboxBrowser;
+  window.openDropboxBrowser = function () {
+    var i = document.getElementById('dbxSearchInput'); if (i) i.value = '';
+    dbxSeq++;
+    return _odb.apply(this, arguments);
+  };
 
   /* ---------------------------------------------------------------
      7. TRI PAR TAILLE : les livres de même hauteur (puis de même largeur) sont regroupés
