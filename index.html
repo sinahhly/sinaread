@@ -13653,6 +13653,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const iframeEl = getLeafSourceFrame();
         const idoc = iframeEl && iframeEl.contentDocument;
         if (!idoc || !idoc.documentElement || !idoc.body) return;
+        try { preloadLeafImages(idoc); } catch (e) {}
         const sig = computeLeafSignature(iframeEl, idoc);
         if (sig === S.frameSig || sig === S.buildingSig) return;
         S.buildingSig = sig;
@@ -13693,6 +13694,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const cf = (pageDragState && pageDragState.active && pageDragState.cornerFrac != null) ? pageDragState.cornerFrac : 1;
       const tint = computeCurlTint(base);
       S.geom = { W, H, leafW, pl, pr, next, spread, base, tint, cornerTop: cf < 0.5,
+                 full: [[0, 0], [W, 0], [W, H], [0, H]],
                  Rmax: Math.max(22, Math.min(46, leafW * 0.1)) };
       S.overlay.style.perspective = 'none';
       S.front.style.background = `rgb(${base.r},${base.g},${base.b})`;
@@ -13812,7 +13814,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const len = Math.hypot(nx, ny) || 1;
       nx /= len; ny /= len;
       const rect = [[g.pl, 0], [g.pr, 0], [g.pr, g.H], [g.pl, g.H]];
-      const front = curlClip(rect, nx, ny, Mx, My, -1);
+      const front = curlClip(g.full || rect, nx, ny, Mx, My, -1);
       const flapOrig = curlClip(rect, nx, ny, Mx, My, 1);
       const k = 2 * (nx * Mx + ny * My);
       const matrix = [1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, k * nx, k * ny];
@@ -13879,6 +13881,22 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       };
     }
 
+    const leafImageCache = new Map();
+    // Précharge les images SVG (<svg><image>) de la page affichée, pour qu'elles
+    // soient prêtes (et dessinables sur le verso) au moment où on tourne la page.
+    function preloadLeafImages(idoc) {
+      idoc.querySelectorAll('svg image').forEach((el) => {
+        const href = el.getAttribute('href') || el.getAttribute('xlink:href');
+        if (!href) return;
+        let abs; try { abs = new URL(href, idoc.baseURI).href; } catch (e) { return; }
+        if (leafImageCache.has(abs)) return;
+        const im = new Image();
+        im.src = abs;
+        leafImageCache.set(abs, im);
+        if (leafImageCache.size > 40) leafImageCache.delete(leafImageCache.keys().next().value);
+      });
+    }
+
     // Peint, dans un canvas de la taille de la page, le verso du papier : la
     // couleur de la page + le texte de la page (inversé par le pli), très pâle.
     function buildLeafBackCanvas(g, src, ovR) {
@@ -13899,18 +13917,33 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
       const r = src.getBoundingClientRect();
       const ox = r.left - ovR.left - g.pl, oy = r.top - ovR.top;   // iframe -> canvas
+      // Tous les nœuds de texte du chapitre (dans l'ordre de lecture), puis
+      // recherche dichotomique du premier nœud visible : le chapitre peut faire
+      // des milliers de paragraphes, on ne parcourt que la page affichée.
       const walker = idoc.createTreeWalker(idoc.body, NodeFilter.SHOW_TEXT);
       const range = idoc.createRange();
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode()) && nodes.length < 80000) {
+        if (n.nodeValue && /\S/.test(n.nodeValue)) nodes.push(n);
+      }
+      const rightOf = (i) => { range.selectNodeContents(nodes[i]); return range.getBoundingClientRect().right + ox; };
+      let lo = 0, hi = nodes.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (rightOf(mid) < 0) lo = mid + 1; else hi = mid;
+      }
       const cache = new Map();
-      let n, words = 0;
+      let words = 0;
       const t0 = performance.now();
-      while ((n = walker.nextNode()) && words < 5000 && performance.now() - t0 < 140) {
+      for (let i = Math.max(0, lo - 3); i < nodes.length && words < 6000 && performance.now() - t0 < 300; i++) {
+        n = nodes[i];
         const txt = n.nodeValue;
-        if (!txt || !/\S/.test(txt)) continue;
         const el = n.parentElement;
         if (!el) continue;
         range.selectNodeContents(n);
         const nb = range.getBoundingClientRect();
+        if (nb.left + ox > g.leafW * 2 + 200) break;   // au-delà de la page affichée (ordre de lecture)
         if (nb.right + ox < 0 || nb.left + ox > g.leafW || nb.bottom + oy < 0 || nb.top + oy > g.H) continue;
         let cs = cache.get(el);
         if (!cs) {
@@ -13938,6 +13971,24 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           words++;
         }
       }
+      // Images de la page : elles se plient et se reflètent comme le texte.
+      try {
+        idoc.querySelectorAll('img, svg image').forEach((el) => {
+          const q = el.getBoundingClientRect();
+          if (!q.width || !q.height) return;
+          const x = q.left + ox, y = q.top + oy;
+          if (x > g.leafW || x + q.width < 0 || y > g.H || y + q.height < 0) return;
+          let im = null;
+          if (el.tagName.toLowerCase() === 'img') im = el;
+          else {
+            const href = el.getAttribute('href') || el.getAttribute('xlink:href');
+            if (href) { try { im = leafImageCache.get(new URL(href, idoc.baseURI).href); } catch (e) {} }
+          }
+          if (im && im.complete && im.naturalWidth) {
+            try { c.globalAlpha = g.tint.ghost * 0.75; c.drawImage(im, x, y, q.width, q.height); c.globalAlpha = g.tint.ghost; } catch (e) { /* image illisible : ignorée */ }
+          }
+        });
+      } catch (e) { /* ignore */ }
       // Titre en haut et numéro de page en bas, eux aussi visibles par transparence.
       ['hudTopText', 'hudBottomText'].forEach((id) => {
         const el = document.getElementById(id);
@@ -13976,7 +14027,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const ramp = Math.min(1, p * 10);
       const tail = p > 0.9 ? Math.max(0, (1 - p) / 0.1) : 1;
       const rect = [[g.pl, 0], [g.pr, 0], [g.pr, g.H], [g.pl, g.H]];
-      const front = curlClip(rect, r.nx, r.ny, r.M0x, r.M0y, -1);
+      const front = curlClip(g.full || rect, r.nx, r.ny, r.M0x, r.M0y, -1);
       const Msx = r.M0x + r.nx * r.R, Msy = r.M0y + r.ny * r.R;       // silhouette du rouleau
       const beyond = curlClip(rect, r.nx, r.ny, Msx, Msy, 1);
       S.front.style.clipPath = curlPolyCss(front);
@@ -15427,6 +15478,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         setPageSlideVisual(pageDragState.direction, progress, true);
       } else if (dragAnimMode === 'curl') {
         setPageFlipVisual(pageDragState.direction, progress);
+        // Livre ouvert (paysage) : dès que la page atteint la reliure (le milieu),
+        // elle finit de se tourner toute seule.
+        if (progress >= 0.5 && isSpreadLayout()) { endPageDrag(); return true; }
       } else {
         // Mode « Sans animation » : pas de repli visuel pendant le tiré.
       }
