@@ -3178,6 +3178,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     /* Calque qui porte la copie de la page (recto). Sans taille, le clip-path le
        réduisait à rien : la page restait cachée sous un fond uni (« voile blanc »). */
     #pageFlipOverlay .cv-clip { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    #pageFlipOverlay .cv-hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    #pageFlipOverlay .cv-hud span { position: absolute; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* Pendant le tourné, le titre et le numéro réels sont remplacés par ceux de la feuille
+       (qui se replient avec elle) et par ceux de la page révélée dessous. */
+    #reader-view.leaf-hud-hidden #hudTopText, #reader-view.leaf-hud-hidden #hudBottomText { visibility: hidden !important; }
     #pageFlipOverlay .cv-flap { transform-origin: 0 0; will-change: transform, clip-path; }
     #pageFlipOverlay .cv-front { will-change: clip-path; }
     #pageFlipOverlay .cv-flapclip { opacity: 0.28; }
@@ -13486,10 +13491,12 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         return d;
       };
       S.overlay = overlay;
+      S.hudUnder = mk('cv-hud');                    // titre/numéro de la page révélée
       S.shadowB = mk('cv-shadowb');                 // ombre sur la page révélée
       S.front = mk('cv-front');                     // partie encore à plat
       S.leaf = S.front;
       S.clip = mk('cv-clip', S.front);
+      S.hudFront = mk('cv-hud', S.front);           // titre/numéro de la page qui se tourne
       S.flapWrap = mk('cv-flapwrap');               // porte l'ombre projetée du pli
       S.flap = mk('cv-flap', S.flapWrap);           // partie décollée (verso, reflétée)
       S.clip2 = mk('cv-clip cv-flapclip', S.flap);
@@ -13734,6 +13741,25 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         S.dirty = true;
       }
       S.canCurl = placed;
+      // Titre + numéro : copies posées sur la feuille (ancienne page) et sous elle (page révélée).
+      try {
+        const rvH = document.getElementById('reader-view');
+        if (rvH) rvH.classList.remove('leaf-hud-hidden');
+        const items = S_HUD_ITEMS(ovR);
+        S.hudItems = items;
+        const fill = (box, live) => {
+          box.innerHTML = '';
+          items.forEach((it) => {
+            const sp = document.createElement('span');
+            sp.dataset.hid = it.id;
+            sp.style.cssText = `left:${it.left}px;top:${it.top}px;width:${it.width}px;height:${it.height}px;line-height:${it.height}px;${it.css}`;
+            sp.textContent = it.text;
+            box.appendChild(sp);
+          });
+        };
+        if (S.hudFront) fill(S.hudFront);
+        if (S.hudUnder) fill(S.hudUnder);
+      } catch (e) { /* ignore */ }
       // Verso en cylindre : fond de papier + reflet du texte (inversé, estompé).
       S.useCyl = false;
       try {
@@ -13747,6 +13773,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           S.flapCanvas.__dpr = dpr;
           S.backCanvas = buildLeafBackCanvas(S.geom, srcF, ovR);
           S.useCyl = !!S.backCanvas;
+          S.frontCanvas = S.backCanvas ? S.backCanvas.__front : null;
         }
       } catch (e) { S.useCyl = false; }
       if (S.flap) S.flap.style.display = S.useCyl ? 'none' : '';
@@ -13768,7 +13795,18 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       S.active = true;
       S.dir = direction;
       S.overlay.style.visibility = 'visible';
+      try { const rvH = document.getElementById('reader-view'); if (rvH) rvH.classList.add('leaf-hud-hidden'); } catch (e) {}
       return true;
+    }
+
+    // Le titre/numéro de la page révélée suit le vrai affichage (mis à jour dès que la page change).
+    function syncLeafUnderHud() {
+      const S = pageLeaf;
+      if (!S.hudUnder) return;
+      S.hudUnder.querySelectorAll('span').forEach((sp) => {
+        const el = document.getElementById(sp.dataset.hid);
+        if (el && sp.textContent !== el.textContent) sp.textContent = el.textContent;
+      });
     }
 
     // Dégradé CSS dont les paliers sont exprimés en pixels à partir de la ligne de pli,
@@ -13907,16 +13945,28 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       if (!idoc || !idoc.body) return null;
       const win = idoc.defaultView;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const cv = document.createElement('canvas');
-      cv.width = Math.max(1, Math.round(g.leafW * dpr));
-      cv.height = Math.max(1, Math.round(g.H * dpr));
-      const c = cv.getContext('2d');
-      if (!c) return null;
-      c.scale(dpr, dpr);
-      c.fillStyle = curlRgb(g.tint.back);
-      c.fillRect(0, 0, g.leafW, g.H);
-      c.globalAlpha = g.tint.ghost;
-      c.textBaseline = 'alphabetic';
+      // Deux toiles dessinées en une seule passe : le VERSO (papier + page en
+      // miroir, estompée) et le RECTO (la page elle-même, pleinement visible),
+      // ce dernier servant à la face avant du rouleau (là où la page se replie).
+      const mk = () => {
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(g.leafW * dpr));
+        cv.height = Math.max(1, Math.round(g.H * dpr));
+        const c = cv.getContext('2d');
+        if (c) c.scale(dpr, dpr);
+        return { cv, c };
+      };
+      const B = mk(), F = mk();
+      if (!B.c || !F.c) return null;
+      B.c.fillStyle = curlRgb(g.tint.back);
+      B.c.fillRect(0, 0, g.leafW, g.H);
+      F.c.fillStyle = curlRgb(g.base);
+      F.c.fillRect(0, 0, g.leafW, g.H);
+      const layers = [
+        { c: B.c, a: g.tint.ghost, ia: Math.min(1, g.tint.ghost * 1.1), front: false },
+        { c: F.c, a: 1, ia: 1, front: true }
+      ];
+      layers.forEach((L) => { L.c.textBaseline = 'alphabetic'; });
 
       const r = src.getBoundingClientRect();
       const ox = r.left - ovR.left - g.pl, oy = r.top - ovR.top;   // iframe -> canvas
@@ -13959,8 +14009,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           cache.set(el, cs);
         }
         if (!cs.ok) continue;
-        c.font = cs.font;
-        c.fillStyle = cs.color;
+        layers.forEach((L) => { L.c.font = cs.font; L.c.fillStyle = cs.color; });
         const re = /\S+/g;
         let m;
         while ((m = re.exec(txt))) {
@@ -13970,7 +14019,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           if (!q.width) continue;
           const x = q.left + ox, y = q.top + oy;
           if (x > g.leafW || x + q.width < 0 || y > g.H || y + q.height < 0) continue;
-          c.fillText(m[0], x, y + q.height * 0.8, q.width);
+          layers.forEach((L) => { L.c.globalAlpha = L.a; L.c.fillText(m[0], x, y + q.height * 0.8, q.width); });
           words++;
         }
       }
@@ -13988,25 +14037,65 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             if (href) { try { im = leafImageCache.get(new URL(href, idoc.baseURI).href); } catch (e) {} }
           }
           if (im && im.complete && im.naturalWidth) {
-            try { c.globalAlpha = Math.min(1, g.tint.ghost * 1.1); c.drawImage(im, x, y, q.width, q.height); c.globalAlpha = g.tint.ghost; } catch (e) { /* image illisible : ignorée */ }
+            layers.forEach((L) => {
+              try { L.c.globalAlpha = L.ia; L.c.drawImage(im, x, y, q.width, q.height); } catch (e) { /* image illisible : ignorée */ }
+            });
           }
         });
       } catch (e) { /* ignore */ }
-      // Titre en haut et numéro de page en bas, eux aussi visibles par transparence.
+      // Titre en haut et numéro de page en bas : ils se replient eux aussi avec la feuille.
+      (S_HUD_ITEMS(ovR)).forEach((it) => {
+        layers.forEach((L) => {
+          const c = L.c;
+          const op = L.front ? it.opacity : L.a * it.opacity;
+          if (op < 0.03) return;
+          c.globalAlpha = op;
+          c.font = it.font;
+          c.fillStyle = it.color;
+          let t = it.text;
+          if (c.measureText(t).width > it.width) {
+            while (t.length > 1 && c.measureText(t + '…').width > it.width) t = t.slice(0, -1);
+            t = t + '…';
+          }
+          const tw = c.measureText(t).width;
+          let x = it.left - g.pl;
+          if (it.align === 'center') x += (it.width - tw) / 2;
+          else if (it.align === 'right' || it.align === 'end') x += it.width - tw;
+          c.fillText(t, x, it.top + it.height * 0.5 + it.fontPx * 0.35);
+        });
+      });
+      B.cv.__front = F.cv;
+      return B.cv;
+    }
+
+    // Titre du livre (en haut) et numéro de page (en bas) tels qu'affichés à
+    // l'écran à cet instant : position, police, couleur, opacité réelle.
+    function S_HUD_ITEMS(ovR) {
+      const out = [];
       ['hudTopText', 'hudBottomText'].forEach((id) => {
         const el = document.getElementById(id);
         if (!el || !el.textContent) return;
         const st = getComputedStyle(el);
-        if (st.visibility === 'hidden' || st.display === 'none') return;
-        const rg = document.createRange();
-        rg.selectNodeContents(el);
-        const q = rg.getBoundingClientRect();
-        if (!q.width) return;
-        c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-        c.fillStyle = st.color;
-        c.fillText(el.textContent, q.left - ovR.left - g.pl, q.top - ovR.top + q.height * 0.8, q.width);
+        if (st.display === 'none') return;
+        const rg = el.getBoundingClientRect();
+        if (!rg.width) return;
+        let op = 1, vis = true;
+        for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+          const s = e === el ? st : getComputedStyle(e);
+          op *= parseFloat(s.opacity);
+          if (s.visibility === 'hidden' && e === el) vis = false;
+        }
+        if (!vis && !(document.getElementById('reader-view') || document.body).classList.contains('leaf-hud-hidden')) return;
+        out.push({
+          id, text: el.textContent,
+          left: rg.left - ovR.left, top: rg.top - ovR.top, width: rg.width, height: rg.height,
+          font: `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`,
+          fontPx: parseFloat(st.fontSize) || 12,
+          color: st.color, align: st.textAlign, opacity: isNaN(op) ? 1 : op,
+          css: `font:${st.fontStyle} ${st.fontWeight} ${st.fontSize}/${rg.height}px ${st.fontFamily};letter-spacing:${st.letterSpacing};color:${st.color};text-align:${st.textAlign};opacity:${isNaN(op) ? 1 : op};`
+        });
       });
-      return cv;
+      return out;
     }
 
     // Géométrie du pli avec un rayon de rouleau R : la page s'enroule autour
@@ -14057,7 +14146,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const BIG = 4000;
       // Une bande : la tranche source [aS0,aS1] (le long de la normale) est
       // dessinée sur [aD0,aD1], avec un éclairage (w : 0 = à plat, 1 = bord du rouleau).
-      const strip = (aD0, aD1, aS0, aS1, w) => {
+      const strip = (aD0, aD1, aS0, aS1, w, img) => {
         const k = (aD1 - aD0) / (aS1 - aS0);
         const lo = Math.min(aD0, aD1) - 0.35, wd = Math.abs(aD1 - aD0) + 0.7;
         ctx.save();
@@ -14067,7 +14156,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         ctx.save();
         ctx.transform(k, 0, 0, 1, aD0 - k * aS0, 0);
         ctx.transform(nx, -ny, ny, nx, 0, 0);
-        ctx.drawImage(back, g.pl, 0, g.leafW, g.H);
+        ctx.drawImage(img || back, g.pl, 0, g.leafW, g.H);
         ctx.restore();
         if (w > 0) {
           ctx.globalCompositeOperation = 'source-atop';
@@ -14083,6 +14172,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         // Début du geste : simple pli droit.
         strip(d0, d0 - L, d0, dmax, 0);
         return;
+      }
+      // Face AVANT du rouleau : la page elle-même (texte, images, titre, numéro) qui se
+      // courbe vers le haut, en dessous du verso. Sans elle, on voyait un « trou » où
+      // la page en dessous apparaissait entre la page à plat et le pli.
+      if (S.frontCanvas) {
+        const FS = 24;
+        for (let i = 1; i <= FS; i++) {
+          const t0 = (Math.PI / 2) * (i - 1) / FS, t1 = (Math.PI / 2) * i / FS;
+          strip(d0 + R * Math.sin(t0), d0 + R * Math.sin(t1), d0 + R * t0, d0 + R * t1, (t0 + t1) / Math.PI, S.frontCanvas);
+        }
       }
       // Partie qui enroule le cylindre (texte de plus en plus comprimé vers le bord).
       const STEPS = 48;
@@ -14101,6 +14200,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
     function renderPageLeaf(direction, p) {
       const S = pageLeaf;
+      try { syncLeafUnderHud(); } catch (e) {}
       if (S.useCyl && S.flapCanvas && S.backCanvas && S.geom) {
         try { renderPageLeafCyl(direction, p); return; }
         catch (e) {
@@ -14151,6 +14251,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const S = pageLeaf;
       const overlay = document.getElementById('pageFlipOverlay');
       if (overlay) overlay.style.visibility = 'hidden';
+      try { const rvH = document.getElementById('reader-view'); if (rvH) rvH.classList.remove('leaf-hud-hidden'); } catch (e) {}
       S.active = false;
       S.dir = null;
       if (S.pendingFrame) {
