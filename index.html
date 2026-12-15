@@ -3175,6 +3175,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       top: 0; left: 0; width: 100%; height: 100%;
       pointer-events: none;
     }
+    /* Calque qui porte la copie de la page (recto). Sans taille, le clip-path le
+       réduisait à rien : la page restait cachée sous un fond uni (« voile blanc »). */
+    #pageFlipOverlay .cv-clip { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
     #pageFlipOverlay .cv-flap { transform-origin: 0 0; will-change: transform, clip-path; }
     #pageFlipOverlay .cv-front { will-change: clip-path; }
     #pageFlipOverlay .cv-flapclip { opacity: 0.28; }
@@ -13876,7 +13879,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         shadow: curlMix(base, black, dark ? 0.9 : 0.78),
         hi: curlMix(base, white, dark ? 0.2 : 0.7),
         back: curlMix(base, white, dark ? 0.06 : 0.3),
-        ghost: dark ? 0.24 : 0.3,
+        ghost: dark ? 0.42 : 0.5,
         amp: dark ? 0.75 : 1
       };
     }
@@ -13985,7 +13988,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             if (href) { try { im = leafImageCache.get(new URL(href, idoc.baseURI).href); } catch (e) {} }
           }
           if (im && im.complete && im.naturalWidth) {
-            try { c.globalAlpha = g.tint.ghost * 0.75; c.drawImage(im, x, y, q.width, q.height); c.globalAlpha = g.tint.ghost; } catch (e) { /* image illisible : ignorée */ }
+            try { c.globalAlpha = Math.min(1, g.tint.ghost * 1.1); c.drawImage(im, x, y, q.width, q.height); c.globalAlpha = g.tint.ghost; } catch (e) { /* image illisible : ignorée */ }
           }
         });
       } catch (e) { /* ignore */ }
