@@ -26348,6 +26348,32 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 </script>
 
 <style id="sinaIphoneTop">#dropboxBrowserModal .modal-content, #webBrowserModal > div { box-sizing: border-box; padding-top: max(14px, env(safe-area-inset-top)) !important; }</style>
+<style id="sinaReaderTopCss">
+/* Pendant le tourné, la page passe au-dessus du bandeau du haut et du bas */
+#reader-view.leaf-hud-hidden .reader-hud-top,
+#reader-view.leaf-hud-hidden .reader-hud-bottom { z-index: 40; }
+</style>
+<script id="sinaReaderTopColor">
+/* La zone du haut (heure, Wi-Fi, batterie) suit la couleur du thème du lecteur */
+(function () {
+  var reader = document.getElementById('reader-view');
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (!reader) return;
+  var initial = meta ? meta.getAttribute('content') : null;
+  var last = null;
+  function sync() {
+    var open = reader.style.display === 'flex';
+    var color = open ? (reader.style.getPropertyValue('--reader-bg-color').trim() || '#ffffff') : '';
+    if (color === last) return;
+    last = color;
+    if (meta) meta.setAttribute('content', color || initial);
+    document.documentElement.style.backgroundColor = color;
+    document.body.style.backgroundColor = color;
+  }
+  new MutationObserver(sync).observe(reader, { attributes: true, attributeFilter: ['style'] });
+  sync();
+})();
+</script>
 </body>
 
 </html>
