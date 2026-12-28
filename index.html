@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   
   <!-- Bibliothèques et polices intégrées directement dans ce fichier
        (au lieu d'un CDN, et au lieu de fichiers externes voisins) pour que
@@ -13564,7 +13564,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     // Identité du chapitre affiché (change quand on change de chapitre).
     function computeLeafKey(idoc) {
       const b = idoc.body;
-      return [idoc.title || '', b ? b.childElementCount : 0, b ? (b.textContent || '').length : 0].join('|');
+      const t = b ? (b.textContent || '') : '';
+      return [idoc.title || '', t.length, t.trim().slice(0, 80)].join('|');
     }
     // Signature complète : change aussi quand le style/thème/police change.
     function computeLeafSignature(iframeEl, idoc) {
@@ -14228,25 +14229,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // Partie à plat qui revient sur la page.
       const flatLen = L - Math.PI * R;
       if (flatLen > 0.5) strip(d0, d0 - flatLen, d0 + Math.PI * R, dmax, 0);
-      // Ombrage du rouleau : UN SEUL dégradé continu (et très léger) sur toute la courbure,
-      // au lieu d'un fond par lamelle. Plus de traits ni de faux plis ; la feuille garde
-      // exactement la couleur de la page, seule la courbure est légèrement assombrie.
-      if (ramp > 0) {
-        ctx.save();
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.transform(nx, ny, -ny, nx, 0, 0);
-        ctx.globalCompositeOperation = 'source-atop';
-        const gr = ctx.createLinearGradient(d0, 0, d0 + R, 0);
-        const N = 20;
-        for (let i = 0; i <= N; i++) {
-          const u = i / N;
-          const w = Math.asin(Math.min(1, u)) / (Math.PI / 2);
-          gr.addColorStop(u, curlRgba(T.shadow, 0.17 * T.amp * ramp * Math.pow(w, 2.4)));
-        }
-        ctx.fillStyle = gr;
-        ctx.fillRect(d0, -BIG, R, 2 * BIG);
-        ctx.restore();
-      }
+      // Aucun éclairage sur la feuille repliée : couleur uniforme, identique à la page.
     }
 
     function renderPageLeaf(direction, p) {
@@ -19213,7 +19196,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
       const container = document.getElementById('viewer-container');
       container.style.boxSizing = 'border-box';
-      container.style.paddingTop = `${marginTop}px`;
+      container.style.paddingTop = `max(${marginTop}px, env(safe-area-inset-top, 0px))`;
       container.style.paddingBottom = `${marginBottom}px`;
       container.style.paddingLeft = `${marginLeft}px`;
       container.style.paddingRight = `${marginRight}px`;
@@ -26364,6 +26347,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 })();
 </script>
 
+<style id="sinaIphoneTop">#dropboxBrowserModal .modal-content, #webBrowserModal > div { box-sizing: border-box; padding-top: max(14px, env(safe-area-inset-top)) !important; }</style>
 </body>
 
 </html>
