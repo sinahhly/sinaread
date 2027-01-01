@@ -5692,6 +5692,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         </select>
       </div>
       <div id="translateResultContent" style="display: flex; flex-direction: column; gap: 12px; max-height: 55vh; overflow-y: auto;"></div>
+      <button type="button" id="translatePageBtn" onclick="openPageTranslation()" style="margin-top:10px; width:100%; padding:10px; background:var(--primary-color); color:#fff; border:none; border-radius:8px; cursor:pointer; font-size:0.88rem;"><i class="fa-solid fa-language"></i> Traduire toute la page</button>
       <div style="display:flex; justify-content:flex-end; margin-top:10px;">
         <button id="translateCopyBtn" onclick="copyTranslatedText()" style="display:none; padding:8px 12px; background: rgba(0,0,0,0.06); color:var(--text-color); border:none; border-radius:6px; cursor:pointer; font-size:0.82rem;"><i class="fa-solid fa-copy"></i> Copier la traduction</button>
       </div>
@@ -26372,6 +26373,237 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
   }
   new MutationObserver(sync).observe(reader, { attributes: true, attributeFilter: ['style'] });
   sync();
+})();
+</script>
+<style>
+#pageTrOverlay{position:absolute;inset:0;z-index:6000;display:flex;flex-direction:column;touch-action:pan-y;}
+#pageTrOverlay .ptr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 4px;}
+#pageTrOverlay .ptr-status{font-size:.75rem;opacity:.6;}
+#pageTrOverlay button{border:1px solid rgba(128,128,128,.3);background:rgba(128,128,128,.14);color:inherit;border-radius:999px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+#pageTrOverlay .ptr-close{width:42px;height:42px;font-size:1.2rem;flex:none;}
+#pageTrOverlay .ptr-body{flex:1;overflow-y:auto;}
+#pageTrOverlay .ptr-body img{display:block;max-width:100%;margin:0 auto .8em;}
+#pageTrOverlay .ptr-foot{display:flex;justify-content:space-between;padding:6px 14px calc(10px + env(safe-area-inset-bottom,0px));}
+#pageTrOverlay .ptr-foot button{padding:9px 16px;font-size:.85rem;}
+</style>
+<script>
+// ===== Traduction de la page entière (le livre d'origine n'est jamais modifié) =====
+let pageTrRun = 0, pageTrBusy = false;
+const pageTrCache = new Map();
+
+function openPageTranslation() {
+  closeModal('translateResultModal');
+  if (!renditionInstance) return;
+  closePageTranslation();
+  const o = document.createElement('div');
+  o.id = 'pageTrOverlay';
+  o.innerHTML = '<div class="ptr-head"><span class="ptr-status"></span><button type="button" class="ptr-close" aria-label="Revenir au texte original"><i class="fa-solid fa-xmark"></i></button></div>'
+    + '<div class="ptr-body"></div><div class="ptr-foot"><button type="button" data-d="prev">Page précédente</button><button type="button" data-d="next">Page suivante</button></div>';
+  document.getElementById('reader-view').appendChild(o);
+  o.querySelector('.ptr-close').onclick = closePageTranslation;
+  o.querySelectorAll('[data-d]').forEach(b => b.onclick = () => turnTranslatedPage(b.dataset.d));
+  let x = 0, y = 0;
+  ['click','mousedown','mouseup','pointerdown','pointerup','touchmove'].forEach(t => o.addEventListener(t, e => e.stopPropagation()));
+  o.addEventListener('touchstart', e => { e.stopPropagation(); x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+  o.addEventListener('touchend', e => {
+    e.stopPropagation();
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turnTranslatedPage(dx < 0 ? 'next' : 'prev');
+  });
+  renderTranslatedPage();
+}
+
+function closePageTranslation() {
+  pageTrRun++;
+  const o = document.getElementById('pageTrOverlay');
+  if (o) o.remove();
+}
+
+async function turnTranslatedPage(dir) {
+  if (pageTrBusy || !renditionInstance) return;
+  pageTrBusy = true;
+  const o = document.getElementById('pageTrOverlay');
+  if (o) o.querySelector('.ptr-status').textContent = 'Traduction en cours…';
+  try {
+    await (dir === 'next' ? renditionInstance.next() : renditionInstance.prev());
+    await new Promise(r => setTimeout(r, 300));
+  } catch (e) {}
+  pageTrBusy = false;
+  if (document.getElementById('pageTrOverlay')) renderTranslatedPage();
+}
+
+// Relève ce qui est réellement visible à l'écran, paragraphe par paragraphe, avec son style.
+function collectVisiblePage() {
+  const view = document.getElementById('epub-viewer').getBoundingClientRect();
+  const blocks = [];
+  document.querySelectorAll('#epub-viewer iframe').forEach(frame => {
+    const doc = frame.contentDocument;
+    if (!doc || !doc.body) return;
+    const win = doc.defaultView, off = frame.getBoundingClientRect();
+    const seen = r => {
+      const cx = off.left + r.left + r.width / 2, cy = off.top + r.top + r.height / 2;
+      return r.width > 0 && cx >= view.left && cx <= view.right && cy >= view.top && cy <= view.bottom;
+    };
+    const range = doc.createRange();
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let node, last = null;
+    while ((node = walker.nextNode())) {
+      if (node.nodeType === 1) {
+        if (node.tagName.toLowerCase() === 'img' && seen(node.getBoundingClientRect())) { blocks.push({ img: node.src }); last = null; }
+        continue;
+      }
+      let el = node.parentElement;
+      if (!el || /^(script|style)$/i.test(el.tagName) || !node.textContent.trim()) continue;
+      while (el !== doc.body && win.getComputedStyle(el).display === 'inline') el = el.parentElement;
+      if (win.getComputedStyle(el).position === 'absolute') continue;
+      let text = '';
+      const re = /\S+\s*/g;
+      let m;
+      while ((m = re.exec(node.textContent))) {
+        range.setStart(node, m.index);
+        range.setEnd(node, m.index + m[0].trimEnd().length);
+        if (Array.from(range.getClientRects()).some(seen)) text += m[0];
+      }
+      if (!text) continue;
+      // Italique / gras propre à ce morceau, différent du reste du paragraphe.
+      const own = win.getComputedStyle(node.parentElement), base = win.getComputedStyle(el);
+      const mark = {};
+      if (own.fontStyle !== base.fontStyle) mark.fontStyle = own.fontStyle;
+      if (own.fontWeight !== base.fontWeight) mark.fontWeight = own.fontWeight;
+      const part = { text, mark: Object.keys(mark).length ? mark : null };
+      if (last && last.el === el) { last.parts.push(part); continue; }
+      const c = win.getComputedStyle(el), css = {};
+      ['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','color','textAlign','textIndent','textTransform','textShadow','textDecoration','letterSpacing','marginTop','marginBottom'].forEach(k => css[k] = c[k]);
+      last = { el, parts: [part], css };
+      blocks.push(last);
+    }
+  });
+  return blocks;
+}
+
+async function renderTranslatedPage() {
+  const o = document.getElementById('pageTrOverlay');
+  if (!o) return;
+  const run = ++pageTrRun;
+  const status = o.querySelector('.ptr-status'), body = o.querySelector('.ptr-body');
+  const box = document.getElementById('viewer-container'), bc = getComputedStyle(box);
+  ['backgroundColor','backgroundImage','backgroundSize','backgroundPosition'].forEach(k => o.style[k] = bc[k]);
+  o.style.color = document.getElementById('readerTextCol').value;
+  body.style.padding = '8px ' + Math.max(parseFloat(bc.paddingRight) || 0, 16) + 'px 8px ' + Math.max(parseFloat(bc.paddingLeft) || 0, 16) + 'px';
+  status.textContent = 'Traduction en cours…';
+  const blocks = collectVisiblePage();
+  const lang = localStorage.getItem(TRANSLATE_LANG_STORAGE_KEY) || 'fr';
+  try {
+    const texts = await Promise.all(blocks.map(async b => {
+      return b.img ? [] : translateStyledBlock(b.parts, lang);
+    }));
+    if (run !== pageTrRun) return;
+    body.innerHTML = '';
+    body.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    blocks.forEach((b, i) => {
+      const n = document.createElement(b.img ? 'img' : 'p');
+      if (b.img) n.src = b.img;
+      else {
+        Object.assign(n.style, b.css);
+        texts[i].forEach(p => {
+          const span = document.createElement('span');
+          Object.assign(span.style, p.mark || {});
+          span.textContent = p.text;
+          n.appendChild(span);
+        }); if (lang === 'ar') n.style.textAlign = 'right'; }
+      body.appendChild(n);
+    });
+    body.scrollTop = 0;
+    status.textContent = 'Traduction';
+  } catch (e) {
+    if (run !== pageTrRun) return;
+    body.textContent = 'Impossible de traduire cette page. Vérifiez votre connexion, puis changez de page ou relancez la traduction.';
+    status.textContent = '';
+  }
+}
+
+async function translatePageString(src, lang) {
+  const key = lang + '|' + src;
+  if (!pageTrCache.has(key)) pageTrCache.set(key, (await translateText(src, lang)).translated);
+  return pageTrCache.get(key);
+}
+
+// Entoure les mots stylés de repères <0>…</0> avant la traduction, puis remet le style.
+// Si le traducteur abîme un repère, le paragraphe est retraduit sans style.
+async function translateStyledBlock(parts, lang) {
+  const marks = [];
+  let src = '', open = null;
+  const close = () => { if (open !== null) { const sp = /\s*$/.exec(src)[0]; src = src.trimEnd() + '</' + (marks.length - 1) + '>' + sp; open = null; } };
+  parts.forEach(p => {
+    const id = p.mark ? JSON.stringify(p.mark) : null;
+    if (id !== open) {
+      close();
+      if (id !== null) { src += '<' + marks.length + '>'; marks.push(p.mark); open = id; }
+    }
+    src += p.text;
+  });
+  close();
+  const plain = () => parts.map(p => p.text).join('').replace(/\s+/g, ' ').trim();
+  if (!marks.length) return [{ text: await translatePageString(plain(), lang) }];
+  const out = await translatePageString(src.replace(/\s+/g, ' ').trim(), lang);
+  const result = [], found = new Set();
+  const re = /<\s*(\d+)\s*>([\s\S]*?)<\s*\/\s*\1\s*>/g;
+  let m, end = 0;
+  while ((m = re.exec(out))) {
+    if (!marks[m[1]]) continue;
+    result.push({ text: out.slice(end, m.index) }, { text: m[2].trim(), mark: marks[m[1]] });
+    found.add(m[1]);
+    end = re.lastIndex;
+  }
+  result.push({ text: out.slice(end) });
+  if (found.size !== marks.length || result.some(p => /<\s*\/?\s*\d+\s*>/.test(p.text))) {
+    return [{ text: await translatePageString(plain(), lang) }];
+  }
+  return result;
+}
+
+// Fermer le livre ferme aussi la traduction.
+const pageTrCloseReader = closeReaderCore;
+closeReaderCore = function () { closePageTranslation(); return pageTrCloseReader.apply(this, arguments); };
+</script>
+<script id="sinaOpenAnimTop">
+/* Pendant l'ouverture / la fermeture animée d'un livre, la zone du haut (heure, Wi-Fi,
+   batterie) suit image par image la couleur de l'animation. */
+(function () {
+  const reader = document.getElementById('reader-view');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const initial = meta ? meta.getAttribute('content') : '';
+  const root = document.documentElement, body = document.body;
+  const probe = document.createElement('i');
+  probe.style.display = 'none';
+  body.appendChild(probe);
+  const rgba = c => { const n = (c.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };
+  const toRgb = c => { probe.style.color = c; return rgba(getComputedStyle(probe).color); };
+  const readerColor = () => reader.style.getPropertyValue('--reader-bg-color').trim() || '#ffffff';
+  let running = false;
+  function paint() {
+    const ov = document.getElementById('bkoOverlay');
+    const open = reader.style.display === 'flex';
+    if (!ov) {
+      running = false;
+      const rest = open ? readerColor() : '';
+      root.style.backgroundColor = rest;
+      body.style.backgroundColor = rest;
+      if (meta) meta.setAttribute('content', rest || initial);
+      body.style.transition = '';
+      return;
+    }
+    const base = toRgb(open ? readerColor() : (getComputedStyle(body).getPropertyValue('--bg-color').trim() || '#ffffff'));
+    const cs = getComputedStyle(ov), top = rgba(cs.backgroundColor), a = top[3] * Number(cs.opacity);
+    const color = 'rgb(' + [0, 1, 2].map(i => Math.round(top[i] * a + base[i] * (1 - a))).join(',') + ')';
+    root.style.backgroundColor = color;
+    body.style.backgroundColor = color;
+    if (meta) meta.setAttribute('content', color);
+    requestAnimationFrame(paint);
+  }
+  new MutationObserver(() => {
+    if (!running && document.getElementById('bkoOverlay')) { running = true; body.style.transition = 'none'; paint(); }
+  }).observe(body, { childList: true });
 })();
 </script>
 </body>
