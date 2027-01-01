@@ -14021,6 +14021,11 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const mid = (lo + hi) >> 1;
         if (rightOf(mid) < 0) lo = mid + 1; else hi = mid;
       }
+      // Zone réelle de la page : les marges ne doivent pas reprendre la page voisine.
+      const vv = (document.getElementById('epub-viewer') || src).getBoundingClientRect();
+      const zl = vv.left - ovR.left - g.pl, zr = vv.right - ovR.left - g.pl;
+      const zt = vv.top - ovR.top, zb = vv.bottom - ovR.top;
+      layers.forEach((L) => { L.c.save(); L.c.beginPath(); L.c.rect(zl, zt, zr - zl, zb - zt); L.c.clip(); });
       const cache = new Map();
       let words = 0;
       const t0 = performance.now();
@@ -14053,7 +14058,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           const q = range.getBoundingClientRect();
           if (!q.width) continue;
           const x = q.left + ox, y = q.top + oy;
-          if (x > g.leafW || x + q.width < 0 || y > g.H || y + q.height < 0) continue;
+          const mx = x + q.width / 2;
+          if (mx < zl || mx > zr || y > g.H || y + q.height < 0) continue;
           layers.forEach((L) => { L.c.globalAlpha = L.a; L.c.fillText(m[0], x, y + q.height * 0.8, q.width); });
           words++;
         }
@@ -14078,6 +14084,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
           }
         });
       } catch (e) { /* ignore */ }
+      layers.forEach((L) => L.c.restore());
       // Titre en haut et numéro de page en bas : ils se replient eux aussi avec la feuille.
       (S_HUD_ITEMS(ovR)).forEach((it) => {
         layers.forEach((L) => {
@@ -19189,7 +19196,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
       const container = document.getElementById('viewer-container');
       container.style.boxSizing = 'border-box';
-      container.style.paddingTop = `max(${marginTop}px, env(safe-area-inset-top, 0px))`;
+      container.style.paddingTop = `calc(env(safe-area-inset-top, 0px) + ${marginTop}px)`;
       container.style.paddingBottom = `${marginBottom}px`;
       container.style.paddingLeft = `${marginLeft}px`;
       container.style.paddingRight = `${marginRight}px`;
@@ -26368,15 +26375,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 })();
 </script>
 <style>
-#pageTrOverlay{position:absolute;inset:0;z-index:6000;display:flex;flex-direction:column;touch-action:pan-y;}
-#pageTrOverlay .ptr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 4px;}
-#pageTrOverlay .ptr-status{font-size:.75rem;opacity:.6;}
-#pageTrOverlay button{border:1px solid rgba(128,128,128,.3);background:rgba(128,128,128,.14);color:inherit;border-radius:999px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-#pageTrOverlay .ptr-close{width:42px;height:42px;font-size:1.2rem;flex:none;}
-#pageTrOverlay .ptr-body{flex:1;overflow-y:auto;}
+#pageTrOverlay{position:absolute;inset:0;z-index:6000;overflow:hidden;touch-action:pan-y;}
+#pageTrOverlay button{position:absolute;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:none;background:rgba(128,128,128,.14);color:inherit;border-radius:50%;cursor:pointer;font-size:.8rem;opacity:.75;}
+#pageTrOverlay .ptr-close{top:max(8px,env(safe-area-inset-top,0px));right:10px;}
+#pageTrOverlay .ptr-nav{bottom:max(2px,calc(env(safe-area-inset-bottom,0px) - 12px));}
+#pageTrOverlay .ptr-prev{left:4px;}
+#pageTrOverlay .ptr-next{right:4px;}
+#pageTrOverlay .ptr-status{position:absolute;left:12px;top:max(14px,env(safe-area-inset-top,0px));font-size:.7rem;opacity:.6;}
+#pageTrOverlay .ptr-body{position:absolute;overflow-y:auto;scrollbar-width:none;}
 #pageTrOverlay .ptr-body img{display:block;max-width:100%;margin:0 auto .8em;}
-#pageTrOverlay .ptr-foot{display:flex;justify-content:space-between;padding:6px 14px calc(10px + env(safe-area-inset-bottom,0px));}
-#pageTrOverlay .ptr-foot button{padding:9px 16px;font-size:.85rem;}
 </style>
 <script>
 // ===== Traduction de la page entière (le livre d'origine n'est jamais modifié) =====
@@ -26389,8 +26396,10 @@ function openPageTranslation() {
   closePageTranslation();
   const o = document.createElement('div');
   o.id = 'pageTrOverlay';
-  o.innerHTML = '<div class="ptr-head"><span class="ptr-status"></span><button type="button" class="ptr-close" aria-label="Revenir au texte original"><i class="fa-solid fa-xmark"></i></button></div>'
-    + '<div class="ptr-body"></div><div class="ptr-foot"><button type="button" data-d="prev">Page précédente</button><button type="button" data-d="next">Page suivante</button></div>';
+  o.innerHTML = '<div class="ptr-hud"></div><div class="ptr-body"></div><span class="ptr-status"></span>'
+    + '<button type="button" class="ptr-close" aria-label="Revenir au texte original"><i class="fa-solid fa-xmark"></i></button>'
+    + '<button type="button" class="ptr-nav ptr-prev" data-d="prev" aria-label="Page précédente"><i class="fa-solid fa-chevron-left"></i></button>'
+    + '<button type="button" class="ptr-nav ptr-next" data-d="next" aria-label="Page suivante"><i class="fa-solid fa-chevron-right"></i></button>';
   document.getElementById('reader-view').appendChild(o);
   o.querySelector('.ptr-close').onclick = closePageTranslation;
   o.querySelectorAll('[data-d]').forEach(b => b.onclick = () => turnTranslatedPage(b.dataset.d));
@@ -26449,12 +26458,17 @@ function collectVisiblePage() {
       while (el !== doc.body && win.getComputedStyle(el).display === 'inline') el = el.parentElement;
       if (win.getComputedStyle(el).position === 'absolute') continue;
       let text = '';
+      const rects = [];
       const re = /\S+\s*/g;
       let m;
       while ((m = re.exec(node.textContent))) {
         range.setStart(node, m.index);
         range.setEnd(node, m.index + m[0].trimEnd().length);
-        if (Array.from(range.getClientRects()).some(seen)) text += m[0];
+        const vis = Array.from(range.getClientRects()).filter(seen);
+        if (vis.length) {
+          text += m[0];
+          vis.forEach(r => rects.push({ l: off.left + r.left, r: off.left + r.right, t: off.top + r.top, b: off.top + r.bottom }));
+        }
       }
       if (!text) continue;
       // Italique / gras propre à ce morceau, différent du reste du paragraphe.
@@ -26463,10 +26477,10 @@ function collectVisiblePage() {
       if (own.fontStyle !== base.fontStyle) mark.fontStyle = own.fontStyle;
       if (own.fontWeight !== base.fontWeight) mark.fontWeight = own.fontWeight;
       const part = { text, mark: Object.keys(mark).length ? mark : null };
-      if (last && last.el === el) { last.parts.push(part); continue; }
+      if (last && last.el === el) { last.parts.push(part); last.rects.push(...rects); continue; }
       const c = win.getComputedStyle(el), css = {};
       ['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','color','textAlign','textIndent','textTransform','textShadow','textDecoration','letterSpacing','marginTop','marginBottom'].forEach(k => css[k] = c[k]);
-      last = { el, parts: [part], css };
+      last = { el, parts: [part], css, rects };
       blocks.push(last);
     }
   });
@@ -26481,18 +26495,38 @@ async function renderTranslatedPage() {
   const box = document.getElementById('viewer-container'), bc = getComputedStyle(box);
   ['backgroundColor','backgroundImage','backgroundSize','backgroundPosition'].forEach(k => o.style[k] = bc[k]);
   o.style.color = document.getElementById('readerTextCol').value;
-  body.style.padding = '8px ' + Math.max(parseFloat(bc.paddingRight) || 0, 16) + 'px 8px ' + Math.max(parseFloat(bc.paddingLeft) || 0, 16) + 'px';
   status.textContent = 'Traduction en cours…';
+  const ov = o.getBoundingClientRect();
+  const view = document.getElementById('epub-viewer').getBoundingClientRect();
   const blocks = collectVisiblePage();
+  // Titre et numéro de page : aux mêmes endroits que dans le livre.
+  const hud = o.querySelector('.ptr-hud');
+  hud.innerHTML = '';
+  S_HUD_ITEMS(ov).forEach(it => {
+    const sp = document.createElement('span');
+    sp.style.cssText = `position:absolute;white-space:nowrap;overflow:hidden;left:${it.left}px;top:${it.top}px;width:${it.width}px;height:${it.height}px;${it.css}`;
+    sp.textContent = it.text;
+    hud.appendChild(sp);
+  });
+  // Cadre du texte : mêmes marges et même hauteur que le texte d'origine.
+  const rects = blocks.flatMap(b => b.rects || []);
+  const left = rects.length ? Math.min(...rects.map(r => r.l)) : view.left + 16;
+  const top = rects.length ? Math.min(...rects.map(r => r.t)) : view.top;
+  const bottom = rects.length ? Math.max(...rects.map(r => r.b)) : view.bottom;
+  const right = Math.max(view.right - (left - view.left), ...rects.map(r => r.r));
+  const first = blocks[0] && !blocks[0].img && blocks[0];
+  const lead = first ? Math.max(0, ((parseFloat(first.css.lineHeight) || 0) - (first.rects[0].b - first.rects[0].t)) / 2) : 0;
+  Object.assign(body.style, { left: (left - ov.left) + 'px', top: (top - lead - ov.top) + 'px',
+    width: (right - left) + 'px', height: (Math.max(bottom + lead, view.bottom) - top + lead + 2) + 'px' });
+  body.innerHTML = '';
   const lang = localStorage.getItem(TRANSLATE_LANG_STORAGE_KEY) || 'fr';
   try {
     const texts = await Promise.all(blocks.map(async b => {
       return b.img ? [] : translateStyledBlock(b.parts, lang);
     }));
     if (run !== pageTrRun) return;
-    body.innerHTML = '';
     body.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    blocks.forEach((b, i) => {
+    const nodes = blocks.map((b, i) => {
       const n = document.createElement(b.img ? 'img' : 'p');
       if (b.img) n.src = b.img;
       else {
@@ -26502,11 +26536,27 @@ async function renderTranslatedPage() {
           Object.assign(span.style, p.mark || {});
           span.textContent = p.text;
           n.appendChild(span);
-        }); if (lang === 'ar') n.style.textAlign = 'right'; }
-      body.appendChild(n);
+        });
+        if (lang === 'ar') n.style.textAlign = 'right';
+        if (i === 0) n.style.marginTop = '0';
+        n.style.hyphens = n.style.webkitHyphens = 'auto';
+        n.lang = lang;
+      }
+      return body.appendChild(n);
     });
+    // Une traduction plus longue : on réduit un peu les caractères pour tenir dans la page.
+    for (let k = 1; body.scrollHeight > body.clientHeight + 1 && k > 0.4; ) {
+      k -= 0.03;
+      blocks.forEach((b, i) => {
+        if (b.img) { nodes[i].style.maxHeight = (body.clientHeight * k) + 'px'; return; }
+        ['fontSize','lineHeight','marginTop','marginBottom','textIndent'].forEach(p => {
+          const v = b.css[p];
+          if (v && v.endsWith('px') && !(i === 0 && p === 'marginTop')) nodes[i].style[p] = (parseFloat(v) * k) + 'px';
+        });
+      });
+    }
     body.scrollTop = 0;
-    status.textContent = 'Traduction';
+    status.textContent = '';
   } catch (e) {
     if (run !== pageTrRun) return;
     body.textContent = 'Impossible de traduire cette page. Vérifiez votre connexion, puis changez de page ou relancez la traduction.';
