@@ -13807,7 +13807,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try {
         const srcF = getLeafSourceFrame();
         if (placed && srcF && srcF.contentDocument && S.flapCanvas) {
-          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          const dpr = Math.min(3, window.devicePixelRatio || 1);
           S.flapCanvas.width = Math.max(1, Math.round(W * dpr));
           S.flapCanvas.height = Math.max(1, Math.round(H * dpr));
           S.flapCanvas.style.width = W + 'px';
@@ -13921,22 +13921,15 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       S.flap.style.clipPath = curlPolyCss(r.flapOrig);
       S.flap.style.transform = `matrix(${r.matrix.map((v) => v.toFixed(5)).join(',')})`;
       const T = g.tint || computeCurlTint(g.base);
-      S.flapWrap.style.filter = `drop-shadow(${(-1 * ramp).toFixed(1)}px ${(2 * ramp).toFixed(1)}px ${(10 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.11 * T.amp * tail)})`;
+      S.flapWrap.style.filter = 'none';
 
       const v = [r.nx, r.ny];
       // Reflet cylindrique le long du pli (sur le verso, dans le repère d'origine de la page).
-      S.flapShade.style.background = curlGradient(v, g.W, g.H, r.Mx, r.My, [
-        [0, curlRgba(T.shadow, 0.20 * T.amp * ramp)],
-        [7, curlRgba(T.hi, 0.42 * T.amp * ramp)],
-        [22, curlRgba(T.shadow, 0.10 * T.amp * ramp)],
-        [50, curlRgba(T.hi, 0.08 * T.amp * ramp)],
-        [100, curlRgba(T.shadow, 0)]
-      ]);
+      S.flapShade.style.background = 'none';
       // Ombre portée du pli sur la page révélée en dessous.
       S.shadowB.style.background = curlGradient(v, g.W, g.H, r.Mx, r.My, [
-        [0, curlRgba(T.shadow, 0.17 * T.amp * ramp * tail)],
-        [16, curlRgba(T.shadow, 0.08 * T.amp * ramp * tail)],
-        [64, curlRgba(T.shadow, 0)]
+        [0, curlRgba(T.shadow, 0.05 * T.amp * ramp * tail)],
+        [7, curlRgba(T.shadow, 0)]
       ]);
     }
 
@@ -13986,7 +13979,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const idoc = src.contentDocument;
       if (!idoc || !idoc.body) return null;
       const win = idoc.defaultView;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
       // Deux toiles dessinées en une seule passe : le VERSO (papier + page en
       // miroir, estompée) et le RECTO (la page elle-même, pleinement visible),
       // ce dernier servant à la face avant du rouleau (là où la page se replie).
@@ -14166,11 +14159,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const beyond = curlClip(rect, r.nx, r.ny, Msx, Msy, 1);
       S.front.style.clipPath = curlPolyCss(front);
       S.shadowB.style.clipPath = curlPolyCss(beyond);
-      S.flapWrap.style.filter = `drop-shadow(${(-1 * ramp).toFixed(1)}px ${(2 * ramp).toFixed(1)}px ${(10 * ramp).toFixed(1)}px ${curlRgba(T.shadow, 0.11 * T.amp * tail)})`;
+      S.flapWrap.style.filter = 'none';
       S.shadowB.style.background = curlGradient([r.nx, r.ny], g.W, g.H, Msx, Msy, [
-        [0, curlRgba(T.shadow, 0.20 * T.amp * ramp * tail)],
-        [14, curlRgba(T.shadow, 0.10 * T.amp * ramp * tail)],
-        [70, curlRgba(T.shadow, 0)]
+        [0, curlRgba(T.shadow, 0.05 * T.amp * ramp * tail)],
+        [7, curlRgba(T.shadow, 0)]
       ]);
       drawCylFlap(S, g, r, ramp);
     }
