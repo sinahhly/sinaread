@@ -1318,16 +1318,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .goal-reached-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .goal-ring-label { font-size: 0.85rem; font-weight: 600; opacity: 0.75; margin-top: 4px; }
-    .goal-ring-time { font-size: 3.3rem; font-weight: 700; font-family: 'Times New Roman', Times, serif; margin-top: -8px; line-height: 1.1; }
+    .goal-ring-time { font-size: 3.3rem; font-weight: 700; font-family: Georgia, serif; margin-top: -8px; line-height: 1.1; }
 
     /* Toute la section "Objectifs de lecture" (titre, texte, nombre, boutons,
-       série) est écrite en Times New Roman. */
+       série) est écrite en Georgia. */
     .goal-section,
     .goal-section button,
     .goal-section input,
     .goal-section span,
     .goal-section strong {
-      font-family: 'Times New Roman', Times, serif;
+      font-family: Georgia, serif;
     }
 
     .goal-meta-row {
@@ -5435,6 +5435,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       <div class="modal-header">
         <h3 id="ui-theme-modal-title">Personnalisation des couleurs</h3>
         <button class="icon-btn" style="color:var(--text-color);" onclick="closeModal('themeModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="theme-row">
+        <span>Police de l’application</span>
+        <select id="appFontSelect" onchange="sinaSetAppFont(this.value)" style="max-width:55%; padding:8px; border-radius:8px; background:var(--card-bg); color:var(--text-color);"><option value="">Georgia (par défaut)</option><option value="Literata, Georgia, serif">Literata</option><option value="Merriweather, Georgia, serif">Merriweather</option><option value="'Source Serif 4', Georgia, serif">Source Serif 4</option><option value="Palatino, 'Palatino Linotype', Georgia, serif">Palatino</option><option value="Charter, Georgia, serif">Charter (Apple)</option><option value="'Iowan Old Style', Georgia, serif">Iowan (Apple)</option><option value="'New York', ui-serif, Georgia, serif">New York (Apple)</option><option value="'Times New Roman', Times, serif">Times New Roman</option><option value="'Atkinson Hyperlegible', sans-serif">Atkinson Hyperlegible (sans empattements)</option><option value="Inter, sans-serif">Inter (sans empattements)</option></select>
       </div>
       <div class="theme-row">
         <span id="ui-theme-primary">Couleur de la barre (En-tête)</span>
@@ -26455,9 +26459,9 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 })();
 </script>
 <style>
-/* Petites fenêtres : très arrondies, Times New Roman */
+/* Petites fenêtres : très arrondies, Georgia */
 .modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,.goal-reached-toast,#pdfImportToast,#webBrowserToast { border-radius: 32px !important; }
-:is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,#pdfImportToast,#webBrowserToast), :is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,#pdfImportToast,#webBrowserToast) :not(i):not([class*="fa-"]):not([style*="font-family"]) { font-family: "Times New Roman", Times, serif !important; }
+:is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,#pdfImportToast,#webBrowserToast), :is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,#pdfImportToast,#webBrowserToast) :not(i):not([class*="fa-"]):not([style*="font-family"]) { font-family: Georgia, serif !important; }
 .goal-reached-toast { top: calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)) + 14px) !important; }
 /* Bouton menu du lecteur : uni, sans effet verre */
 .reader-hud-bottom #hudMenuBtn { background: var(--reader-bg-color, #fff) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
@@ -26795,6 +26799,24 @@ closeReaderCore = function () { closePageTranslation(); return pageTrCloseReader
   new MutationObserver(() => {
     if (!running && document.getElementById('bkoOverlay')) { running = true; body.style.transition = 'none'; paint(); }
   }).observe(body, { childList: true });
+})();
+</script>
+<style id="sinaAppFontCss">
+html.app-font body, html.app-font body :not(i):not([class*="fa-"]):not(.textLayer *):not(#pageTrOverlay *):not(#_) { font-family: var(--app-font) !important; }
+</style>
+<script id="sinaAppFont">
+(function () {
+  const KEY = 'sinaread_app_font';
+  function apply(v) {
+    document.documentElement.style.setProperty('--app-font', v);
+    document.documentElement.classList.toggle('app-font', !!v);
+    const sel = document.getElementById('appFontSelect');
+    if (sel) sel.value = v;
+  }
+  window.sinaSetAppFont = v => { try { localStorage.setItem(KEY, v); } catch (e) {} apply(v); };
+  let saved = '';
+  try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+  apply(saved);
 })();
 </script>
 </body>
