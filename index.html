@@ -5539,6 +5539,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             <i class="fa-solid fa-cloud-xmark"></i> Supprimer la sauvegarde Dropbox
           </button>
           <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
+            <input type="checkbox" id="weeklyBackupToggle" onchange="sinaWeeklySet(this.checked)" style="margin-top:3px;">
+            <span>Sauvegarde complète automatique chaque semaine<br><span id="weeklyBackupInfo" style="opacity:.6; font-size:.7rem;"></span></span>
+          </label>
+          <label style="display:flex; gap:8px; align-items:flex-start; font-size:0.8rem; cursor:pointer;">
             <input type="checkbox" id="autoSyncLaunchToggle" onchange="toggleAutoSyncLaunch(this.checked)" style="margin-top:3px;">
             <span>Synchroniser automatiquement au lancement et au retour en ligne<br><span style="opacity:.6; font-size:.7rem;">Désactivé = rien ne part ni ne revient tant que tu n'appuies pas sur « Synchroniser » (accueil).</span></span>
           </label>
@@ -26674,6 +26678,49 @@ async function translateStyledBlock(parts, lang) {
 // Fermer le livre ferme aussi la traduction.
 const pageTrCloseReader = closeReaderCore;
 closeReaderCore = function () { closePageTranslation(); return pageTrCloseReader.apply(this, arguments); };
+</script>
+<script id="sinaWeeklyBackup">
+// Sauvegarde complète hebdomadaire : même fichier que « Sauvegarder maintenant », remplacé à chaque fois.
+// Une application web ne tourne pas en arrière-plan : la vérification se fait quand l'application est ouverte.
+(function () {
+  const ON = 'sinaread_weekly_backup', LAST = 'sinaread_last_full_backup', WEEK = 7 * 24 * 3600 * 1000;
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  function show() {
+    const box = document.getElementById('weeklyBackupToggle'), info = document.getElementById('weeklyBackupInfo');
+    if (box) box.checked = get(ON) === '1';
+    const t = Number(get(LAST));
+    if (info) info.textContent = 'Remplace la sauvegarde Dropbox, quand l’application est ouverte. Dernière : ' + (t ? new Date(t).toLocaleDateString('fr-FR') : 'jamais');
+  }
+  let running = false, failedAt = 0;
+  async function check() {
+    if (running || get(ON) !== '1' || !dropboxToken || !navigator.onLine || window.__sinaDbxBusy) return;
+    if (!libraryBooks.length || (isAutoSyncOn() && !dropboxSyncSettled)) return;
+    if (document.getElementById('reader-view').style.display === 'flex') return;
+    if (Date.now() - Number(get(LAST)) < WEEK || Date.now() - failedAt < 3600000) return;
+    running = window.__sinaDbxBusy = true;
+    try {
+      const body = JSON.stringify(await buildDropboxBackupPayload());
+      await sinaDbxUploadWithProgress('/sinaread_backup.json', body, () => {});
+      set(LAST, String(Date.now()));
+      sinaSyncNote('Sauvegarde de la semaine envoyée');
+    } catch (e) {
+      failedAt = Date.now();
+      if (e && e.message === 'AUTH_EXPIRED') dropboxHandleAuthExpired();
+    } finally { running = window.__sinaDbxBusy = false; show(); }
+  }
+  window.sinaWeeklySet = on => { set(ON, on ? '1' : '0'); show(); if (on) check(); };
+  // La sauvegarde manuelle réussie compte aussi.
+  const manual = triggerDropboxBackup;
+  triggerDropboxBackup = async function () {
+    const note = sinaSyncNote;
+    sinaSyncNote = function (t) { if (t === 'Sauvegardé sur Dropbox') { set(LAST, String(Date.now())); show(); } return note.apply(this, arguments); };
+    try { return await manual.apply(this, arguments); } finally { sinaSyncNote = note; }
+  };
+  show();
+  setTimeout(check, 15000);
+  setInterval(check, 60000);
+})();
 </script>
 <script id="sinaOpenAnimTop">
 /* Pendant l'ouverture / la fermeture animée d'un livre, la zone du haut (heure, Wi-Fi,
