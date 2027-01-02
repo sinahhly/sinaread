@@ -2922,6 +2922,8 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     }
     /* Titre / pages restantes : remonté pour ne plus coller le texte du livre */
     .reader-hud-top .hud-top-text { order: 2; position: relative; top: calc(-10px + min(22px, env(safe-area-inset-top, 0px))); }
+    /* boutons du haut : sous le flou d'iOS (0 si pas de barre d'état par-dessus) */
+    .reader-hud-top .hud-icon-btn { translate: 0 min(28px, env(safe-area-inset-top, 0px)); }
     .reader-hud-top .hud-top-spacer {
       order: 3;
       width: 44px;
@@ -4938,7 +4940,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     .bko-ledge { top: 0; height: 100%; width: var(--ls); left: calc(var(--w) - var(--ls) / 2 - .6px); transform: translateZ(calc(var(--ls) / -2)) rotateY(90deg);
       background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,0) 35%, rgba(0,0,0,.16)), repeating-linear-gradient(90deg, #f6efdc 0 1.3px, #ddd1b2 1.3px 2.6px); }
     .bko-overlay.zoom { background: var(--pg-bg, #fff); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .7s ease .1s, opacity .45s ease; }
-    .bko-overlay.zoom .bko-book { transform: translateX(var(--zx, 0px)) scale(var(--zs, 1)) rotateY(0deg) rotateX(0deg); transition: transform .8s cubic-bezier(.55,0,.12,1); }
+    .bko-overlay.zoom .bko-book { transform: translateX(var(--zx, 0px)) scale(var(--zs, 1)) rotateY(-8deg) rotateX(-7deg); transition: transform .8s cubic-bezier(.55,0,.12,1); }
     .bko-overlay.zoom .bko-cover { transform: translateZ(var(--zc)) rotateY(-180deg); transition: transform .5s ease-out; }
     /* ---- Fermeture : on repart de la double page zoomée, le livre se referme puis file vers sa place ---- */
     /* Style « couverture + chargement » : barre de progression sous le livre fermé */
@@ -4961,6 +4963,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
     /* zoom final : la couverture grossit droit vers nous puis s'efface, le lecteur apparaît dessous */
     .bko-overlay.cm.cz { background: rgba(10,10,12,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .7s ease .1s, backdrop-filter .7s ease .1s, -webkit-backdrop-filter .7s ease .1s, opacity .4s ease; }
     .bko-overlay.cm.cz .bko-book { transform: translateY(0) scale(var(--cz, 2)) rotateY(0deg) rotateX(0deg); opacity: 0; transition: transform .8s cubic-bezier(.55,0,.2,1), opacity .45s ease .3s; }
+    .bko-overlay.cm.cm3d.cz .bko-book { transform: translateY(0) scale(var(--cz, 2)) rotateY(26deg) rotateX(-7deg); }
     .bko-overlay.cz .bko-shadow { opacity: 0; }
     /* Barre de chargement : très fine, sobre */
     .bko-load-bar { width: 100%; height: 3px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.22); box-shadow: none; }
@@ -12776,7 +12779,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const ready = loaded && el > 1250 && (locationsReady || !currentBookInstance || el > 4500);
         if (ready) { proceed(); return; }
         // pas de vrai pourcentage disponible : la barre avance par étapes (ouverture → calcul des pages) et ralentit vers la fin
-        if (!loaded) { pct += (38 - pct) * 0.06; ldTxt.textContent = 'Ouverture du livre…'; }
+        if (!loaded || locationsReady) { pct += (38 - pct) * 0.06; ldTxt.textContent = 'Ouverture du livre…'; }
         else { pct += (94 - Math.max(pct, 62)) * 0.02 + (62 - Math.min(pct, 62)) * 0.12; ldTxt.textContent = 'Calcul des pages…'; }
         ldBar.style.width = Math.min(96, pct).toFixed(1) + '%';
       }, 100);
@@ -12935,6 +12938,29 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const match = /epubcfi\(\/6\/(\d+)/.exec(cfi);
       if (!match) return null;
       return parseInt(match[1], 10);
+    }
+
+    // Le calcul des pages est fait une seule fois par livre, puis relu aux ouvertures suivantes.
+    let sinaLocDb = null;
+    function sinaLocStore(mode) {
+      sinaLocDb = sinaLocDb || new Promise((res, rej) => {
+        const q = indexedDB.open('sina-locations', 1);
+        q.onupgradeneeded = () => q.result.createObjectStore('loc');
+        q.onsuccess = () => res(q.result);
+        q.onerror = () => rej(q.error);
+      });
+      return sinaLocDb.then(db => db.transaction('loc', mode).objectStore('loc'));
+    }
+    async function sinaLoadLocations(instance, book) {
+      const size = (book.base64Data || '').length;
+      try {
+        const store = await sinaLocStore('readonly');
+        const saved = await new Promise(res => { const q = store.get(String(book.id)); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+        if (saved && saved.size === size) { instance.locations.load(saved.data); window.__sinaLocFromCache = true; const r = renditionInstance; if (r && !r.location) await new Promise(ok => r.once('relocated', ok)); return; }
+      } catch (e) { /* pas de mémoire disponible : on calcule */ }
+      window.__sinaLocFromCache = false;
+      await instance.locations.generate(1000);
+      try { (await sinaLocStore('readwrite')).put({ size: size, data: instance.locations.save() }, String(book.id)); } catch (e) { /* ignore */ }
     }
 
     function buildLocationSpineMap() {
@@ -13113,7 +13139,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         });
 
         currentBookInstance.ready.then(() => {
-          currentBookInstance.locations.generate(1000).then(() => {
+          sinaLoadLocations(currentBookInstance, book).then(() => {
             locationsReady = true;
             buildLocationSpineMap();
             // La page de départ de la session a pu être notée avant la fin du calcul : on la recalcule.
@@ -13830,7 +13856,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       try {
         const srcF = getLeafSourceFrame();
         if (placed && srcF && srcF.contentDocument && S.flapCanvas) {
-          const dpr = Math.min(3, window.devicePixelRatio || 1);
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
           S.flapCanvas.width = Math.max(1, Math.round(W * dpr));
           S.flapCanvas.height = Math.max(1, Math.round(H * dpr));
           S.flapCanvas.style.width = W + 'px';
@@ -14002,7 +14028,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const idoc = src.contentDocument;
       if (!idoc || !idoc.body) return null;
       const win = idoc.defaultView;
-      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       // Deux toiles dessinées en une seule passe : le VERSO (papier + page en
       // miroir, estompée) et le RECTO (la page elle-même, pleinement visible),
       // ce dernier servant à la face avant du rouleau (là où la page se replie).
@@ -14233,14 +14259,14 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       // courbe vers le haut, en dessous du verso. Sans elle, on voyait un « trou » où
       // la page en dessous apparaissait entre la page à plat et le pli.
       if (S.frontCanvas) {
-        const FS = 14;
+        const FS = 7;
         for (let i = 1; i <= FS; i++) {
           const t0 = (Math.PI / 2) * (i - 1) / FS, t1 = (Math.PI / 2) * i / FS;
           strip(d0 + R * Math.sin(t0), d0 + R * Math.sin(t1), d0 + R * t0, d0 + R * t1, (t0 + t1) / Math.PI, S.frontCanvas);
         }
       }
       // Partie qui enroule le cylindre (texte de plus en plus comprimé vers le bord).
-      const STEPS = 48;
+      const STEPS = 16;
       let prevA = d0 + R;                   // bord extérieur du rouleau
       for (let i = 1; i <= STEPS; i++) {
         const th0 = Math.PI / 2 + (Math.PI / 2) * (i - 1) / STEPS;
@@ -16438,7 +16464,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const btn = document.getElementById('hudSelectionMenuBtn');
       const r = btn ? btn.getBoundingClientRect() : { top: window.innerHeight - 60, left: 20 };
       const h = popup.offsetHeight || 50;
-      popup.style.top = Math.max(10, r.top - h - 10) + 'px';
+      popup.style.top = `max(calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)) + 10px), ${r.top - h - 10}px)`;
       popup.style.left = Math.max(10, Math.min(window.innerWidth - 340, r.left)) + 'px';
       popup.style.visibility = '';
     }
@@ -16493,7 +16519,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       const absoluteTop = rect.top + iframeRect.top;
       const absoluteLeft = rect.left + iframeRect.left;
       const popup = document.getElementById('highlight-popup');
-      popup.style.top = Math.max(10, absoluteTop - 142) + 'px';
+      popup.style.top = `max(calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)) + 10px), ${absoluteTop - 142}px)`; // jamais sous le flou du haut
       popup.style.left = Math.max(10, Math.min(window.innerWidth - 310, absoluteLeft + (rect.width / 2) - 150)) + 'px';
       popup.style.display = 'flex';
       __dbg('popup affiché à top=' + Math.round(absoluteTop - 142) + ' left=' + Math.round(absoluteLeft + (rect.width / 2) - 115) + ' (iframe top=' + Math.round(iframeRect.top) + ')');
@@ -16617,7 +16643,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const iframeRect = iframeEl ? iframeEl.getBoundingClientRect() : { top: 0, left: 0 };
         const absoluteTop = rect.top + iframeRect.top;
         const absoluteLeft = rect.left + iframeRect.left;
-        popup.style.top = Math.max(10, absoluteTop - 142) + 'px';
+        popup.style.top = `max(calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)) + 10px), ${absoluteTop - 142}px)`; // jamais sous le flou du haut
         popup.style.left = Math.max(10, Math.min(window.innerWidth - 310, absoluteLeft + (rect.width / 2) - 150)) + 'px';
       }
       popup.style.display = 'flex';
@@ -16666,7 +16692,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         const iframeRect = iframeEl ? iframeEl.getBoundingClientRect() : { top: 0, left: 0 };
         const absoluteTop = rect.top + iframeRect.top;
         const absoluteLeft = rect.left + iframeRect.left;
-        popup.style.top = Math.max(10, absoluteTop - 122) + 'px';
+        popup.style.top = `max(calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)) + 10px), ${absoluteTop - 122}px)`;
         popup.style.left = Math.max(10, Math.min(window.innerWidth - 310, absoluteLeft + (rect.width / 2) - 150)) + 'px';
       }
       popup.style.display = 'flex';
@@ -19219,7 +19245,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 
       const container = document.getElementById('viewer-container');
       container.style.boxSizing = 'border-box';
-      container.style.paddingTop = `calc(env(safe-area-inset-top, 0px) + ${marginTop}px)`;
+      container.style.paddingTop = `calc(env(safe-area-inset-top, 0px) + min(10px, env(safe-area-inset-top, 0px)) + ${marginTop}px)`;
       container.style.paddingBottom = `${marginBottom}px`;
       container.style.paddingLeft = `${marginLeft}px`;
       container.style.paddingRight = `${marginRight}px`;
@@ -26398,9 +26424,16 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 })();
 </script>
 <style>
+/* Petites fenêtres : très arrondies, Times New Roman */
+.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,.goal-reached-toast,#pdfImportToast,#webBrowserToast { border-radius: 32px !important; }
+:is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,.goal-reached-toast,#pdfImportToast,#webBrowserToast), :is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,.goal-reached-toast,#pdfImportToast,#webBrowserToast) :not(i):not([class*="fa-"]):not([style*="font-family"]) { font-family: "Times New Roman", Times, serif !important; }
+.goal-reached-toast { top: calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)) + 14px) !important; }
+/* Bouton menu du lecteur : uni, sans effet verre */
+.reader-hud-bottom #hudMenuBtn { background: var(--reader-bg-color, #fff) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 1px solid color-mix(in srgb, var(--reader-contrast-color, #4a4a4a) 18%, transparent) !important; box-shadow: 0 2px 8px rgba(0,0,0,.12) !important; }
 #pageTrOverlay{position:absolute;inset:0;z-index:6000;overflow:hidden;touch-action:pan-y;}
 #pageTrOverlay button{position:absolute;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:none;background:rgba(128,128,128,.14);color:inherit;border-radius:50%;cursor:pointer;font-size:.8rem;opacity:.75;}
-#pageTrOverlay .ptr-close{top:max(8px,env(safe-area-inset-top,0px));right:10px;}
+#pageTrOverlay .ptr-close{top:calc(8px + env(safe-area-inset-top,0px) + min(20px,env(safe-area-inset-top,0px)));right:10px;}
 #pageTrOverlay .ptr-nav{bottom:max(2px,calc(env(safe-area-inset-bottom,0px) - 12px));}
 #pageTrOverlay .ptr-prev{left:4px;}
 #pageTrOverlay .ptr-next{right:4px;}
