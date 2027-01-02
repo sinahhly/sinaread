@@ -26426,11 +26426,20 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
 <style>
 /* Petites fenêtres : très arrondies, Times New Roman */
 .modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,.goal-reached-toast,#pdfImportToast,#webBrowserToast { border-radius: 32px !important; }
-:is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,.goal-reached-toast,#pdfImportToast,#webBrowserToast), :is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,.goal-reached-toast,#pdfImportToast,#webBrowserToast) :not(i):not([class*="fa-"]):not([style*="font-family"]) { font-family: "Times New Roman", Times, serif !important; }
+:is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,#pdfImportToast,#webBrowserToast), :is(.modal-content,#highlight-popup,.glass-menu-popover,.library-options-popover,.theme-popover,.calendar-style-popover,.rs-display-popover,#pdfImportToast,#webBrowserToast) :not(i):not([class*="fa-"]):not([style*="font-family"]) { font-family: "Times New Roman", Times, serif !important; }
 .goal-reached-toast { top: calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)) + 14px) !important; }
 /* Bouton menu du lecteur : uni, sans effet verre */
 .reader-hud-bottom #hudMenuBtn { background: var(--reader-bg-color, #fff) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   border: 1px solid color-mix(in srgb, var(--reader-contrast-color, #4a4a4a) 18%, transparent) !important; box-shadow: 0 2px 8px rgba(0,0,0,.12) !important; }
+/* Menu de surlignage plus compact */
+#highlight-popup .popup-expanded-list { gap: 2px !important; }
+#highlight-popup .popup-expanded-list button { padding: 8px 16px !important; }
+#highlight-popup .popup-expanded-sep { margin: 2px 8px !important; }
+/* Accueil, bibliothèque… : bande unie sous l'heure, pour que le flou ne tombe pas sur le contenu */
+@media (display-mode: standalone) {
+  html::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--bg-color, #fff); z-index: 4000; pointer-events: none; }
+  html:has(#reader-view[style*="display: flex"])::after, html:has(#bkoOverlay)::after { display: none; }
+}
 #pageTrOverlay{position:absolute;inset:0;z-index:6000;overflow:hidden;touch-action:pan-y;}
 #pageTrOverlay button{position:absolute;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:none;background:rgba(128,128,128,.14);color:inherit;border-radius:50%;cursor:pointer;font-size:.8rem;opacity:.75;}
 #pageTrOverlay .ptr-close{top:calc(8px + env(safe-area-inset-top,0px) + min(20px,env(safe-area-inset-top,0px)));right:10px;}
@@ -26511,7 +26520,7 @@ function collectVisiblePage() {
       }
       let el = node.parentElement;
       if (!el || /^(script|style)$/i.test(el.tagName) || !node.textContent.trim()) continue;
-      while (el !== doc.body && win.getComputedStyle(el).display === 'inline') el = el.parentElement;
+      while (el !== doc.body && (win.getComputedStyle(el).display === 'inline' || (win.getComputedStyle(el).float !== 'none' && el.textContent.trim().length <= 3))) el = el.parentElement;
       if (win.getComputedStyle(el).position === 'absolute') continue;
       let text = '';
       const rects = [];
@@ -26527,6 +26536,8 @@ function collectVisiblePage() {
         }
       }
       if (!text) continue;
+      const prev = last && last.el === el && last.parts[last.parts.length - 1];
+      if (prev && /^\s/.test(node.textContent) && !/\s$/.test(prev.text)) text = ' ' + text;
       // Italique / gras propre à ce morceau, différent du reste du paragraphe.
       const own = win.getComputedStyle(node.parentElement), base = win.getComputedStyle(el);
       const mark = {};
@@ -26560,7 +26571,7 @@ async function renderTranslatedPage() {
   hud.innerHTML = '';
   S_HUD_ITEMS(ov).forEach(it => {
     const sp = document.createElement('span');
-    sp.style.cssText = `position:absolute;white-space:nowrap;overflow:hidden;left:${it.left}px;top:${it.top}px;width:${it.width}px;height:${it.height}px;${it.css}`;
+    sp.style.cssText = `position:absolute;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;left:${it.left}px;top:${it.top}px;width:${it.width}px;height:${it.height}px;${it.css}`;
     sp.textContent = it.text;
     hud.appendChild(sp);
   });
@@ -26573,7 +26584,7 @@ async function renderTranslatedPage() {
   const first = blocks[0] && !blocks[0].img && blocks[0];
   const lead = first ? Math.max(0, ((parseFloat(first.css.lineHeight) || 0) - (first.rects[0].b - first.rects[0].t)) / 2) : 0;
   Object.assign(body.style, { left: (left - ov.left) + 'px', top: (top - lead - ov.top) + 'px',
-    width: (right - left) + 'px', height: (Math.max(bottom + lead, view.bottom) - top + lead + 2) + 'px' });
+    width: (right - left) + 'px', height: (Math.min(Math.max(bottom + lead, view.bottom) + lead + 2, ...S_HUD_ITEMS(ov).filter(h => h.id === 'hudBottomText').map(h => ov.top + h.top - 2)) - top) + 'px' });
   body.innerHTML = '';
   const lang = localStorage.getItem(TRANSLATE_LANG_STORAGE_KEY) || 'fr';
   try {
