@@ -26615,14 +26615,14 @@ async function renderTranslatedPage() {
       }
       return body.appendChild(n);
     });
-    // Une traduction plus longue : on réduit un peu les caractères pour tenir dans la page.
-    for (let k = 1; body.scrollHeight > body.clientHeight + 1 && k > 0.4; ) {
-      k -= 0.03;
+    // Taille et interligne du livre conservés. Si la traduction est plus longue, on resserre
+    // seulement l'espace entre les paragraphes, puis le reste se fait défiler.
+    for (let k = 1; body.scrollHeight > body.clientHeight + 1 && k > 0.3; ) {
+      k -= 0.1;
       blocks.forEach((b, i) => {
-        if (b.img) { nodes[i].style.maxHeight = (body.clientHeight * k) + 'px'; return; }
-        ['fontSize','lineHeight','marginTop','marginBottom','textIndent'].forEach(p => {
-          const v = b.css[p];
-          if (v && v.endsWith('px') && !(i === 0 && p === 'marginTop')) nodes[i].style[p] = (parseFloat(v) * k) + 'px';
+        if (b.img) return;
+        ['marginTop','marginBottom'].forEach(p => {
+          if (!(i === 0 && p === 'marginTop')) nodes[i].style[p] = (parseFloat(b.css[p]) * k) + 'px';
         });
       });
     }
