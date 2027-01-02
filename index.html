@@ -2921,7 +2921,7 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
       display: block;
     }
     /* Titre / pages restantes : remonté pour ne plus coller le texte du livre */
-    .reader-hud-top .hud-top-text { order: 2; position: relative; top: -10px; }
+    .reader-hud-top .hud-top-text { order: 2; position: relative; top: calc(-10px + min(22px, env(safe-area-inset-top, 0px))); }
     .reader-hud-top .hud-top-spacer {
       order: 3;
       width: 44px;
@@ -13065,6 +13065,29 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
         }
 
         renditionInstance = currentBookInstance.renderTo("epub-viewer", epubOptions);
+        // Couverture et images : elles doivent tenir sur une seule page (sinon pages blanches).
+        let lastSectionIndex = null;
+        renditionInstance.hooks.content.register((contents) => {
+          const d = contents.document;
+          const imageOnly = !d.body.textContent.trim() && d.body.querySelector('img, svg image');
+          const st = d.createElement('style');
+          st.textContent = 'img, svg:has(image) { max-width: 100% !important; max-height: 92vh !important; break-inside: avoid; }'
+            + (imageOnly ? ' body * { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }'
+              + ' body div, body p { height: auto !important; line-height: 0 !important; }'
+              + ' img, svg:has(image) { display: block !important; margin-left: auto !important; margin-right: auto !important; } svg:has(image) { height: 92vh !important; }' : '');
+          d.head.appendChild(st);
+        });
+        // Section sans texte ni image : on la saute, dans le sens de la lecture.
+        renditionInstance.on('relocated', (loc) => {
+          const index = loc && loc.start && loc.start.index;
+          if (index === undefined) return;
+          const back = lastSectionIndex !== null && index < lastSectionIndex;
+          lastSectionIndex = index;
+          const c = renditionInstance.getContents().find(x => x.sectionIndex === index);
+          const b = c && c.document && c.document.body;
+          if (!b || b.textContent.trim() || b.querySelector('img, image, video, canvas, table, hr, svg path, svg rect, svg text')) return;
+          if (back) renditionInstance.prev(); else renditionInstance.next();
+        });
         renditionInstance.display(book.lastCfi || undefined);
         // On mémorise les réglages structurels appliqués ici : applyReaderSettings()
         // s'en sert pour savoir si un changement de réglage nécessite vraiment de
@@ -14439,10 +14462,10 @@ c=a.heap_max+1;c<V;c++)d=a.heap[c],f=i[2*i[2*d+1]+1]+1,f>o&&(f=o,p++),i[2*d+1]=f
             '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3" result="n"/>' +
             '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter>';
           svg.appendChild(defs);
-          doc.body.appendChild(svg);
+          doc.documentElement.appendChild(svg); // hors du texte : ne crée pas de page en plus
         }
-        svg.setAttribute('width', W);
-        svg.setAttribute('height', H);
+        svg.setAttribute('width', 1); // dessin visible malgré tout (overflow), sans ajouter de pages
+        svg.setAttribute('height', 1);
         return svg;
       };
       return { under: mk('under'), over: mk('over') };
